@@ -374,6 +374,15 @@ def _choice_options(choices: dict[int, tuple[str, str]]) -> interaction.Options:
     )
 
 
+async def _fetch_pick(name, token, release_id, previous):
+    """Reuse a successful scrape from the preceding answer when the user retries a failed selection."""
+    if token in previous:
+        return previous[token]
+    scraper = METASOURCES[name].Scraper()
+    task = scraper.scrape_release(token) if release_id is None else scraper.scrape_release_from_id(release_id)
+    return await handle_scrape_errors(task)
+
+
 async def _select_choice(
     choices: dict[int, tuple[str, str]], rls_data: dict[str, Any] | None, default: str | None = None
 ) -> tuple[dict[str, Any], str | None]:
@@ -395,6 +404,7 @@ async def _select_choice(
         rls_data["urls"] = []
 
     options = _choice_options(choices)
+    previous = {}
     while True:
         # An answer whose source fails leaves neither its source URL nor its URLs behind.
         source_url = None
@@ -428,7 +438,7 @@ async def _select_choice(
         elif res.lower().startswith("a"):
             raise click.Abort
 
-        sources, tasks = [], []
+        picks = []
         for r in res.split():
             # Handle starred items first
             stripped = without_tracking(r[1:] if r.startswith("*") else r)
@@ -447,19 +457,17 @@ async def _select_choice(
                 # Try to scrape if it matches a metadata source
                 for name, source in METASOURCES.items():
                     if source.Scraper.regex.match(stripped):
-                        sources.append(name)
-                        tasks.append(handle_scrape_errors(source.Scraper().scrape_release(stripped)))
+                        picks.append((name, stripped, None))
                         break
             # Handle numeric choices
             elif (number := numeric_id(stripped.strip())) in choices:
-                scraper = METASOURCES[choices[number][0]].Scraper()
-                sources.append(choices[number][0])
-                tasks.append(handle_scrape_errors(scraper.scrape_release_from_id(choices[number][1])))
+                name, release_id = choices[number]
+                picks.append((name, stripped, release_id))
                 # Set source_url if this is a starred choice
                 if r.startswith("*"):
                     source_url = SEARCHSOURCES[choices[number][0]].Searcher.format_url(choices[number][1])
 
-        if not tasks:
+        if not picks:
             # Go to manual mode only if we have any URLs
             if rls_data["urls"]:
                 meta = await _get_manual_metadata(rls_data)
@@ -470,13 +478,25 @@ async def _select_choice(
                 return meta, source_url
             continue
 
-        metadatas = await asyncio.gather(*tasks)
+        metadatas = await asyncio.gather(
+            *(_fetch_pick(name, token, release_id, previous) for name, token, release_id in picks)
+        )
         if None in metadatas:
             # Said above, as a scrape error: the question again, for a number as for a URL (#968).
             rls_data["urls"] = urls
+            previous = {token: data for (_, token, _), data in zip(picks, metadatas, strict=True) if data is not None}
+            # A pasted URL can carry a private token. Only numbered picks need an identifier in the log.
+            failed = [
+                name if release_id is None else f"{token} ({name})"
+                for (name, token, release_id), data in zip(picks, metadatas, strict=True)
+                if data is None
+            ]
+            click.secho(
+                f"Failed selections: {', '.join(failed)}. Press Enter to retry, or edit the selection.", fg="yellow"
+            )
             default = res.strip()
             continue
-        return _combine_scraped(sources, list(metadatas), rls_data, source_url), source_url
+        return _combine_scraped([name for name, _, _ in picks], list(metadatas), rls_data, source_url), source_url
 
 
 async def _get_manual_metadata(rls_data):

@@ -310,7 +310,7 @@ def test_a_web_tag_job_asks_again_when_its_url_fails(monkeypatch, tag_world: Pat
 
 def test_a_failed_selection_stays_pretyped_with_its_source_star(monkeypatch) -> None:
     store = Store()
-    replies = iter(["*2 1", "*2"])
+    replies = iter(["*2 1", "*2 1", "*2"])
     defaults = []
 
     async def prompt(*_args: Any, **kwargs: Any) -> str:
@@ -327,7 +327,8 @@ def test_a_failed_selection_stays_pretyped_with_its_source_star(monkeypatch) -> 
 
     metadata, source_url = anyio.run(pick)
 
-    assert defaults == ["1", "*2 1"]
+    assert defaults == ["1", "*2 1", "*2 1"]
+    assert store.requests.count("/releases/2") == 1 and store.requests.count("/releases/1") == 2
     assert source_url == WORKING_URL
     assert FAILING_URL not in metadata["urls"]
     assert metadata["title"] == RELEASE["title"]

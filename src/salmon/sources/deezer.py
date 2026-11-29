@@ -100,6 +100,11 @@ class DeezerBase(BaseScraper):
         album_id = self.parse_release_id(url)
         try:
             data = await self.get_json(f"/album/{album_id}", params=params, headers=HEADERS)
+            if not isinstance(data, dict):
+                raise ScrapeError("Deezer API returned unexpected album data.")
+            if isinstance(error := data.get("error"), dict):
+                reason = str(error.get("message") or error.get("type") or "album lookup refused")[:100]
+                raise ScrapeError(f"Deezer API: {reason}")
             internal_data = await self.get_internal_api_data(f"/album/{album_id}", params)
             data["tracklist"] = self.get_tracks(internal_data)
             data["cover_xl"] = self.get_cover(internal_data)
@@ -107,7 +112,7 @@ class DeezerBase(BaseScraper):
         except msgspec.DecodeError as e:
             raise ScrapeError("Deezer page did not return valid JSON.") from e
         except (KeyError, ScrapeError) as e:
-            raise ScrapeError(f"Failed to grab metadata for {url}.") from e
+            raise ScrapeError(f"Failed to grab metadata for Deezer album {album_id}: {e}") from e
 
     async def get_internal_api_data(self, url: str, params: dict | None = None) -> dict:
         """Fetch internal API data from Deezer.

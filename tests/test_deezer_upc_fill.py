@@ -274,3 +274,10 @@ def test_one_deezer_album_in_two_url_forms_is_filled_with_one_request(tmp_path, 
 
     assert metadata["upc"] == "0656465465801"
     assert asked == ["/album/322064097"]
+
+
+def test_album_lookup_reports_deezers_error_before_fetching_track_credits(monkeypatch) -> None:
+    asked = _deezer_answers(monkeypatch, {"error": {"message": "Quota limit exceeded"}})
+    with pytest.raises(ScrapeError, match="Deezer API: Quota limit exceeded"):
+        anyio.run(deezer.DeezerBase().fetch_data, DEEZER_URL)
+    assert asked == ["/album/322064097"]
