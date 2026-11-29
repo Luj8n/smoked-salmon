@@ -36,7 +36,9 @@ def test_empty_or_malformed_answers_cannot_erase_the_existing_genres(proposed):
 
 
 def test_evidenced_replacement_can_correct_a_wrong_tag():
-    genres, warnings = check(["Jazz"], ["Downtempo", "House"], supports=["genres: Downtempo", "genres: House"])
+    genres, warnings = check(
+        ["Jazz"], ["Downtempo", "House"], supports=["genres: Downtempo", "genres: House", "genres remove: Jazz"]
+    )
     assert genres == ["Downtempo", "House"]
     assert warnings == []
 
@@ -55,7 +57,9 @@ def test_a_broad_genre_citation_does_not_support_an_invented_subgenre():
 
 def test_unfamiliar_genres_are_allowed_when_cited():
     genres, warnings = check(
-        ["Electronic"], ["UK Bass", "Deconstructed Club"], supports=["genres: UK Bass, Deconstructed Club"]
+        ["Electronic"],
+        ["UK Bass", "Deconstructed Club"],
+        supports=["genres: UK Bass, Deconstructed Club", "genres remove: Electronic"],
     )
     assert genres == ["UK Bass", "Deconstructed Club"]
     assert warnings == []
@@ -68,7 +72,7 @@ def test_a_likely_typo_is_flagged_without_guessing_a_replacement():
 
 
 def test_the_ai_can_correct_a_typo_with_genre_evidence():
-    genres, warnings = check(["Downtemop"], ["Downtempo"], supports=["genres: Downtempo"])
+    genres, warnings = check(["Downtemop"], ["Downtempo"], supports=["genres: Downtempo", "genres remove: Downtemop"])
     assert genres == ["Downtempo"]
     assert warnings == []
 
@@ -113,3 +117,16 @@ def test_annotated_genre_citation_still_requires_an_opened_page():
     )
     assert genres == ["Dream Pop"]
     assert any("Ignored AI genre Shoegaze" in warning for warning in warnings)
+
+
+@pytest.mark.parametrize(
+    ("supports", "preserved"),
+    [
+        (["genres: Alternative"], ["Alternative", "Pop", "Electronic"]),
+        (["genres: Alternative", "genres remove: Pop"], ["Alternative", "Electronic"]),
+    ],
+)
+def test_citing_a_retained_genre_cannot_remove_unrelated_genres(supports, preserved):
+    genres, warnings = check(["Alternative", "Pop", "Electronic"], ["Alternative"], supports=supports)
+    assert genres == preserved
+    assert any("Electronic" in warning for warning in warnings)

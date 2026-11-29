@@ -19,7 +19,7 @@ from salmon.constants import (
     TAG_ENCODINGS,
 )
 from salmon.errors import InvalidMetadataError, ScrapeError
-from salmon.tagger.ai_review import review_metadata_with_ai
+from salmon.tagger.ai_review import album_metadata_snapshot, review_metadata_with_ai
 from salmon.tagger.audio_info import gather_audio_info
 from salmon.tagger.cover import download_cover_if_nonexistent
 from salmon.tagger.foldername import remove_source_folder, rename_folder
@@ -180,11 +180,12 @@ async def run_tag(options: TagOptions) -> str:
             tags, audio_info, options.source, options.encoding, overwrite=options.overwrite
         )
 
+        tag_baseline = album_metadata_snapshot(rls_data)
         metadata, source_url = await get_metadata(path, tags, rls_data)
         durations = [info.get("duration") or 0 for info in audio_info.values()]
         metadata = await review_metadata_with_ai(
             metadata,
-            rls_data,
+            tag_baseline,
             source_url,
             metadata_validator_base,
             functools.partial(

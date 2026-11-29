@@ -37,18 +37,18 @@ def _genres(values):
     return list(unique.values())
 
 
-def _cited_genres(citations):
+def _cited_genres(citations, prefix):
     names = []
     for citation in citations:
         for support in citation.get("supports", []):
-            if isinstance(support, str) and support.casefold().startswith("genres:"):
+            if isinstance(support, str) and support.casefold().startswith(prefix):
                 # Keep an appended explanation out of the name, e.g. "Shoegaze — tagged shoegazer".
                 names.extend(_genres([support.split(":", 1)[1].partition(" — ")[0]]))
     return {comparable(name) for name in names}
 
 
 def guard_genres(metadata, review, opened_citations):
-    """Require named genre evidence for additions and some accepted genre evidence before removing old tags.
+    """Require named evidence for each genre addition and removal.
 
     Citations are claims by the model, restricted by the caller to pages it actually opened. This does not
     independently establish that a genre describes the music. Possible typos are flagged, never guessed away.
@@ -58,7 +58,7 @@ def guard_genres(metadata, review, opened_citations):
         return []
     before = _genres(metadata.get("genres"))
     previous = {comparable(g) for g in before}
-    evidence = _cited_genres(opened_citations)
+    evidence = _cited_genres(opened_citations, "genres:")
     non_genres = (
         _NON_GENRES
         | {comparable(name) for name, _ in metadata.get("artists", [])}
@@ -73,12 +73,14 @@ def guard_genres(metadata, review, opened_citations):
             warnings.append(f"Ignored AI genre {genre}: no named genre citation from an opened page.")
         else:
             accepted.append(genre)
-    # An empty answer or unrelated citation must not erase the current genres.
-    if not evidence.intersection(comparable(g) for g in accepted):
-        missing = [g for g in before if comparable(g) not in {comparable(a) for a in accepted}]
-        if missing:
-            warnings.append("Kept existing genres: removals need genre evidence from an opened page.")
-            accepted.extend(missing)
+    # A source listing Alternative is silent about whether Pop or Electronic should be removed.
+    accepted_keys = {comparable(genre) for genre in accepted}
+    removals = _cited_genres(opened_citations, "genres remove:") if evidence & accepted_keys else set()
+    accounted_for = accepted_keys | removals
+    preserved = [genre for genre in before if comparable(genre) not in accounted_for]
+    if preserved:
+        warnings.append(f"Kept existing genres without evidence for their removal: {', '.join(preserved)}.")
+        accepted.extend(preserved)
     for genre in accepted:
         key = comparable(genre)
         if key not in _KNOWN and (matches := get_close_matches(key, _KNOWN, n=1, cutoff=0.88)):

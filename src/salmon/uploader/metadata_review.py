@@ -42,7 +42,7 @@ async def edit_metadata(
     metadata: dict[str, Any],
     source_url: str | None,
     source: str,
-    rls_data: dict[str, Any],
+    tag_baseline: dict[str, Any],
     recompress: bool,
     auto_rename: bool,
     spectral_ids: dict[int, str] | None,
@@ -66,7 +66,7 @@ async def edit_metadata(
         tags: Mapping of filename to TagFile objects.
         metadata: Release metadata dictionary.
         source: Source string (e.g. "WEB", "CD").
-        rls_data: Release data dictionary from pre_data construction.
+        tag_baseline: Album fields from the files before the selected stores were merged.
         recompress: Whether to recompress audio files after tagging.
         auto_rename: Whether to automatically rename files and folder.
         spectral_ids: Mapping of track index to spectral image ID, or None.
@@ -94,7 +94,7 @@ async def edit_metadata(
     while True:
         metadata = await review_metadata_with_ai(
             metadata,
-            rls_data,
+            tag_baseline,
             source_url,
             metadata_validator,
             functools.partial(review_metadata, rls_type_hint=rls_type_hint, picked=picked),

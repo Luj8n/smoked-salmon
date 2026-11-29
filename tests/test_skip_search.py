@@ -187,3 +187,28 @@ def test_the_upload_options_reach_the_upload(monkeypatch, tmp_path) -> None:
     anyio.run(uploader.run_up, options)
 
     assert [(k["skip_search"], k["source_url"]) for k in seen] == [(True, QOBUZ_URL)]
+
+
+def test_ai_review_can_use_the_selected_store_when_its_player_page_is_inaccessible(searches, monkeypatch):
+    from salmon import cfg
+    from salmon.tagger.ai_review import _format_prompt, album_metadata_snapshot
+
+    monkeypatch.setattr(cfg.upload.ai_review, "enabled", True)
+    tags = make_release_data()
+    tags["upc"] = "0000000000001"
+    baseline = album_metadata_snapshot(tags)
+    picked, url = _get(QOBUZ_URL, True, tags)
+
+    # A manual edit before the review leaves the separate record from the selected store intact.
+    picked["title"] = "User Title"
+    prompt = _format_prompt(deepcopy(picked), baseline, url, None, web_available=True)
+    record = prompt.split("Store records parsed by salmon before combining sources or editing:\n")[1].split("\n\n")[0]
+    assert '"store": "Qobuz"' in record and '"title": "Qobuz Title"' in record
+    assert '"track_count": 1' in record
+    assert "User Title" not in record and "0000000000001" not in record and "Track One" not in prompt
+    assert "https://www.qobuz.com/gb-en/album/-/0887396827479" in prompt
+    assert baseline["title"] == "Example Release"
+    assert searches == []
+
+    offline = _format_prompt(picked, baseline, url, None, web_available=False)
+    assert record in offline and "public catalog page" not in offline

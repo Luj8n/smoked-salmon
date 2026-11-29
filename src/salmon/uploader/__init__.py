@@ -31,6 +31,7 @@ from salmon.tagger import (
     validate_encoding,
     validate_source,
 )
+from salmon.tagger.ai_review import album_metadata_snapshot
 from salmon.tagger.audio_info import (
     check_hybrid,
     gather_audio_info,
@@ -1246,6 +1247,7 @@ async def _review_until_confirmed(
         The folder, the metadata, the tags and the audio info as the review left them, and the source URL.
     """
     run_source_url = source_url
+    tag_baseline = album_metadata_snapshot(rls_data)
     metadata_search = MetadataSearch()
     metadata, picked_source_url = await get_metadata(
         path, tags, rls_data, skip_search=skip_search, skip_search_url=source_url, search=metadata_search
@@ -1262,7 +1264,7 @@ async def _review_until_confirmed(
                 metadata,
                 source_url,
                 source,
-                rls_data,
+                tag_baseline,
                 recompress,
                 auto_rename,
                 spectral_ids,

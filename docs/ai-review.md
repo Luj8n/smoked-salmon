@@ -3,8 +3,15 @@
 Optional review for `salmon up`, `salmon tag` and their web jobs. Checks album metadata and release type against release pages.
 Does not inspect audio or edit individual track titles or filenames. Disabled by default.
 
+The reviewer receives the original album tags and a separate album-level record from each selected store,
+including its track count and the credits and identifiers salmon parsed. It can use these records when
+a public page is inaccessible. With web search enabled, a Qobuz player link also has a public catalog
+link for the same album ID. A citation marked `[no recorded page visit]` has no matching page visit in
+the provider's log.
+
 Release types use RED's categories for both RED and OPS; the review explains its choice.
-New genres need named citations from opened pages. Unsupported removals keep existing tags; likely typos get a warning.
+Genre additions and removals each need a citation from an opened page naming the genre in question.
+Salmon keeps existing genres when a source only lists a different genre. It flags likely spelling mistakes for review.
 
 ## Use Codex with your ChatGPT plan
 

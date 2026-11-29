@@ -102,8 +102,14 @@ def _up(monkeypatch, tmp_path, picks: list[tuple[str, str | None]], **fakes: Any
         return metadata
 
     async def review(
-        metadata: dict[str, Any], _rls_data: Any, source_url: str | None, _validator: Any, manual_review, **_kwargs: Any
+        metadata: dict[str, Any],
+        tag_baseline: dict,
+        source_url: str | None,
+        _validator: Any,
+        manual_review,
+        **_kwargs: Any,
     ):
+        assert tag_baseline["title"] == "Album"  # Both picks edit the tags-derived release dictionary in place.
         offered = manual_review.keywords["picked"] is not None
         events.append(("review", metadata["title"], source_url, offered))
         if metadata["title"] == "First" and offered:

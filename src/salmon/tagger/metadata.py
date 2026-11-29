@@ -16,6 +16,7 @@ from salmon.common.strings import artist_keys, comparable, names_no_artist, nume
 from salmon.search import SEARCHSOURCES, listing_order, run_metasearch, searched_sources, store_heading
 from salmon.search.base import IdentData
 from salmon.sources.deezer import DeezerBase, album_upc
+from salmon.tagger.ai_sources import ScrapedMetadata, store_record
 from salmon.tagger.combine import combine_metadatas
 from salmon.tagger.sources import METASOURCES, without_tracking
 from salmon.tagger.sources.base import generate_artists, standardize_genres
@@ -146,12 +147,12 @@ def _combine_scraped(
     sources: list[str], metadatas: list[Any], rls_data: dict[str, Any], source_url: str | None
 ) -> dict[str, Any]:
     """The scraped metadatas, combined over the tags' own and cleaned."""
-    meta = combine_metadatas(
-        *((s, m) for s, m in zip(sources, metadatas, strict=False) if m), base=rls_data, source_url=source_url
-    )
+    picks = [(source, release) for source, release in zip(sources, metadatas, strict=False) if release]
+    records = [store_record(source, release) for source, release in picks] if cfg.upload.ai_review.enabled else []
+    meta = combine_metadatas(*picks, base=rls_data, source_url=source_url)
     meta = clean_metadata(meta)
     meta["artists"], meta["tracks"] = generate_artists(meta["tracks"])
-    return meta
+    return ScrapedMetadata(meta, records) if records else meta
 
 
 def _deezer_album_ids(urls: list[str]) -> set[str]:

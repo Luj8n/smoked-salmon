@@ -20,6 +20,7 @@ from salmon.proxy import session_kwargs
 from salmon.sources.qobuz import QobuzBase
 from salmon.tagger.ai_genres import guard_genres
 from salmon.tagger.ai_release_type import RELEASE_TYPE_GUIDANCE, guard_release_type, resolve_release_type
+from salmon.tagger.ai_sources import ScrapedMetadata, qobuz_public_page
 from salmon.tagger.sources.base import standardize_genres
 
 # openai takes about 0.3 s to import, so it is imported where a review runs, not when salmon starts.
@@ -100,7 +101,12 @@ including compilations, classical performers, guests and remixers.
 
 Research:
 - When browsing is available, open selected_source_url first. If blocked, find another source for the same edition
-  and mention the limitation. Missing page access or an omitted field is not evidence that metadata is wrong.
+  and mention the limitation. For Qobuz, search the album title and artist on qobuz.com and open a regional
+  catalog listing with the same album ID. Inspect individual track credits for guest roles.
+  Missing page access or an omitted field is not evidence that metadata is wrong.
+- Use the store records salmon already parsed for this pick, even when the browser cannot load a store.
+  Attribute these to salmon's store lookup in the summary. Parsed fields can include scraper inferences.
+  A supplied store record is not a browser visit. For web citations, open the exact URL you intend to cite.
 - Match the edition before combining facts: original, reissue, remaster, territory and format can differ.
   Use artist/label pages, stores and exact Discogs/MusicBrainz records according to the field they establish.
 - Search snippets are leads, not evidence. Cite only pages actually opened, naming the fields each supports.
@@ -129,7 +135,9 @@ Fields:
   the artist. Prefer specific supported genres; do not invent tags or use artists, labels, formats or stores.
   For each supported genre, cite an opened page with a supports entry such as "genres: Jazz" or "genres: UK Bass".
   Keep genre explanations in the summary, outside these supports entries.
-  Explain removals in the summary; a page's failure to list a genre alone does not prove it wrong.
+  For each removal, cite an opened page with "genres remove: <genre>" only when the evidence specifically
+  establishes the error. Explain it in the summary. Omission by a store or a tag also used on a different
+  edition of the same recording is insufficient. Keep the genre when the evidence is inconclusive.
 - urls: keep existing URLs and the selected source; add only opened pages identifying this release.
   Do not add localized or slug variants of an existing release URL.
 
@@ -191,6 +199,18 @@ def _format_prompt(
                 else "This URL is an identification hint; it has not been opened in this review.",
             ]
         )
+        if web_available and (public_page := qobuz_public_page(source_url)):
+            prompt.append(
+                f"If that page is inaccessible, try Qobuz's public catalog page for this album ID: {public_page}"
+            )
+    if isinstance(metadata, ScrapedMetadata):
+        prompt.extend(
+            [
+                "",
+                "Store records parsed by salmon before combining sources or editing:",
+                json.dumps(metadata.store_records, indent=2, ensure_ascii=False),
+            ]
+        )
     prompt.extend(
         [
             "",
@@ -198,10 +218,10 @@ def _format_prompt(
             json.dumps(_build_release_reference(metadata, source_url), indent=2, ensure_ascii=False),
             "",
             "Current editable album metadata JSON:",
-            json.dumps(_build_album_metadata_snapshot(metadata), indent=2, ensure_ascii=False),
+            json.dumps(album_metadata_snapshot(metadata), indent=2, ensure_ascii=False),
             "",
             "Tag-derived album metadata baseline JSON:",
-            json.dumps(_build_album_metadata_snapshot(tag_baseline), indent=2, ensure_ascii=False),
+            json.dumps(album_metadata_snapshot(tag_baseline), indent=2, ensure_ascii=False),
         ]
     )
     if user_instruction:
@@ -218,6 +238,7 @@ def _build_release_reference(metadata: dict[str, Any], source_url: str | None) -
 
     return {
         "artists": artists,
+        "track_count": sum(len(disc) for disc in metadata["tracks"].values()) if "tracks" in metadata else None,
         "release_title_hint": metadata.get("title"),
         "release_type_hint": metadata.get("rls_type"),
         "source": metadata.get("source"),
@@ -227,7 +248,8 @@ def _build_release_reference(metadata: dict[str, Any], source_url: str | None) -
     }
 
 
-def _build_album_metadata_snapshot(metadata: dict[str, Any]) -> dict[str, Any]:
+def album_metadata_snapshot(metadata: dict[str, Any]) -> dict[str, Any]:
+    """Copy the editable album fields, so the review can compare the original tags with the merged metadata."""
     snapshot: dict[str, Any] = {}
     for field in TOP_LEVEL_PATCH_FIELDS:
         snapshot[field] = _normalize_review_metadata_value(field, deepcopy(metadata.get(field)))
@@ -422,14 +444,21 @@ def _normalize_evidence_url(url: str | None) -> str | None:
     if not trimmed:
         return None
 
-    parts = urlsplit(trimmed)
-    if not parts.scheme or not parts.netloc:
+    try:
+        parts = urlsplit(trimmed)
+    except ValueError:
+        return None
+    if parts.scheme not in {"http", "https"} or not parts.hostname:
         return None
 
     path = parts.path or ""
     if path != "/":
         path = path.rstrip("/")
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, "", ""))
+    # A query can identify the release. Drop only marketing parameters and keep the original encoding.
+    query = "&".join(
+        part for part in parts.query.split("&") if not re.match(r"^utm(?:_[^=]*)?(?:=|$)", part, re.IGNORECASE)
+    )
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, query, ""))
 
 
 def _choose_ai_anchor_url(metadata: dict[str, Any], source_url: str | None) -> str | None:
@@ -449,10 +478,9 @@ def _extract_opened_page_urls(response: "Response") -> set[str]:
     for item in response.output:
         if item.type != "web_search_call" or item.status != "completed":
             continue
-        if item.action.type != "open_page":
+        if item.action.type != "open_page" and item.action.type != "find_in_page":
             continue
-        normalized = _normalize_evidence_url(item.action.url)
-        if normalized:
+        if normalized := _normalize_evidence_url(item.action.url):
             urls.add(normalized)
     return urls
 
@@ -1110,12 +1138,13 @@ def format_ai_review_citations(review: dict[str, Any]) -> list[str]:
             continue
         title = citation.get("title", "Untitled source")
         url = citation.get("url", "")
-        supports = citation.get("supports", [])
-        support_text = f" ({', '.join(supports)})" if supports else ""
-        opened_text = ""
-        if normalized_url := _normalize_evidence_url(url):
-            opened_text = " [opened]" if normalized_url in opened_page_urls else " [not opened]"
-        lines.append(f"- {title}{support_text}{opened_text}: {url}")
+        if _normalize_evidence_url(url) in opened_page_urls:
+            supports = citation.get("supports")
+            claims = ", ".join(s for s in supports if isinstance(s, str)) if isinstance(supports, list) else ""
+            support_text = f" ({claims})" if claims else ""
+            lines.append(f"- {title}{support_text} [opened]: {url}")
+        else:
+            lines.append(f"- {title} [no recorded page visit]: {url}")
     return lines or ["No citations were returned."]
 
 
@@ -1127,8 +1156,8 @@ def _format_diff_value(value: Any) -> str:
             artists = _normalize_artist_entries(value)
             return ", ".join(f"{artist['name']} [{artist['role']}]" for artist in artists) if artists else "(empty)"
         return ", ".join(value) if value else "(empty)"
-    text = str(value).strip()
-    return text if text else "(empty)"
+    text = str(value)
+    return repr(text) if text != text.strip() else text or "(empty)"
 
 
 async def _finalize_manual_review(metadata: dict[str, Any], validator, manual_review) -> dict[str, Any]:

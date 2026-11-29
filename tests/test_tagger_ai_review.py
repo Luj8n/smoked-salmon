@@ -23,7 +23,6 @@ from salmon.tagger import ai_review
 from salmon.tagger.ai_review import (
     _ai_review_schema,
     _apply_ai_review_guardrails,
-    _build_album_metadata_snapshot,
     _build_release_reference,
     _build_request_payload,
     _choose_ai_anchor_url,
@@ -34,6 +33,7 @@ from salmon.tagger.ai_review import (
     _format_ai_progress,
     _page_explicitly_names_label,
     _style_ai_progress,
+    album_metadata_snapshot,
     apply_ai_metadata_result,
     build_ai_review_diff,
     format_ai_review_citations,
@@ -179,6 +179,7 @@ def test_build_release_reference_keeps_only_identifying_fields() -> None:
 
     assert reference == {
         "artists": [{"name": "Example Artist", "role": "main"}],
+        "track_count": 2,
         "release_title_hint": "Original Title",
         "release_type_hint": "Album",
         "source": "WEB",
@@ -188,8 +189,8 @@ def test_build_release_reference_keeps_only_identifying_fields() -> None:
     }
 
 
-def test_build_album_metadata_snapshot_keeps_only_patchable_album_fields() -> None:
-    snapshot = _build_album_metadata_snapshot(make_metadata())
+def test_album_metadata_snapshot_keeps_only_patchable_album_fields() -> None:
+    snapshot = album_metadata_snapshot(make_metadata())
 
     assert snapshot == {
         "artists": [{"name": "Example Artist", "role": "main"}],
@@ -355,7 +356,7 @@ def test_emit_ai_status_heartbeat_reports_initial_and_periodic_waits(monkeypatch
     assert last_emit_at == 117.0
 
 
-def test_extract_opened_page_urls_keeps_only_completed_open_page_actions() -> None:
+def test_extract_opened_page_urls_keeps_completed_opens_and_finds() -> None:
     response = make_response(
         [
             ResponseFunctionWebSearch(
@@ -376,10 +377,16 @@ def test_extract_opened_page_urls_keeps_only_completed_open_page_actions() -> No
                 status="completed",
                 action=ActionSearch(type="search", query="ignored"),
             ),
+            ResponseFunctionWebSearch(
+                id="ws_4",
+                type="web_search_call",
+                status="completed",
+                action=ActionFind(type="find_in_page", pattern="credits", url="https://example.com/credits"),
+            ),
         ]
     )
 
-    assert _extract_opened_page_urls(response) == {"https://example.com/release"}
+    assert _extract_opened_page_urls(response) == {"https://example.com/release", "https://example.com/credits"}
 
 
 def test_page_explicitly_names_label_rejects_bare_rights_lines() -> None:
@@ -492,7 +499,7 @@ def test_format_ai_review_citations_marks_opened_status() -> None:
 
     assert format_ai_review_citations(review) == [
         "- Opened source (title) [opened]: https://example.com/release",
-        "- Not opened source (label) [not opened]: https://example.com/other",
+        "- Not opened source [no recorded page visit]: https://example.com/other",
     ]
 
 
@@ -1081,3 +1088,33 @@ def test_unfiltered_summary_keeps_the_models_reasoning():
     review = make_review()
     review["summary"] = "Retained the original release date."
     assert ai_review._review_summary(review, [], []) == review["summary"]
+
+
+def test_label_whitespace_correction_is_visible_and_can_be_applied():
+    metadata = make_metadata()
+    metadata["label"] = "Acrophase Records "
+    review = make_review(label="Acrophase Records")
+    checked, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
+    assert not warnings
+    assert build_ai_review_diff(metadata, checked) == ["label: 'Acrophase Records ' -> Acrophase Records"]
+    assert apply_ai_metadata_result(metadata, checked)["label"] == "Acrophase Records"
+
+
+def test_a_citation_must_match_the_release_in_the_opened_query():
+    review = make_review()
+    review["_opened_page_urls"] = ["https://example.com/release?id=1&utm_source=search"]
+    review["citations"] = [
+        {"title": "Right release", "url": "https://example.com/release?id=1", "supports": ["title"]},
+        {"title": "Other release", "url": "https://example.com/release?id=2", "supports": ["title"]},
+        {"title": "Invalid link", "url": "https://[", "supports": ["title"]},
+    ]
+    right, other, invalid = format_ai_review_citations(review)
+    assert "[opened]" in right
+    assert "[no recorded page visit]" in other and "[no recorded page visit]" in invalid
+
+
+@pytest.mark.parametrize(("supports", "expected"), [([None, "title"], " (title)"), ("title", ""), (None, "")])
+def test_malformed_citation_claims_do_not_interrupt_review(supports, expected):
+    url = "https://example.com/release"
+    review = {"_opened_page_urls": [url], "citations": [{"title": "Album", "url": url, "supports": supports}]}
+    assert format_ai_review_citations(review) == [f"- Album{expected} [opened]: {url}"]
