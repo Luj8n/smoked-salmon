@@ -85,11 +85,28 @@ def cleanup_tmp_dir():
             click.secho("Lost the lock on tmp_dir: another salmon may clean it while this one runs.", fg="yellow")
 
 
+def _report_interrupt():
+    """Show a short message while letting Python finish shutdown and signal Ctrl-C to the parent shell."""
+    previous = sys.excepthook
+
+    def report(exc_type, exc, tb):
+        sys.excepthook = previous
+        if isinstance(exc, KeyboardInterrupt):
+            click.echo("\nInterrupted.", err=True)
+        else:
+            previous(exc_type, exc, tb)
+
+    sys.excepthook = report
+
+
 def main():
     """Run the command. `salmon up` exits with what its record says: see RunRecord.exit_status."""
     with recording() as run:
         try:
             _run_command()
+        except KeyboardInterrupt:
+            _report_interrupt()
+            raise
         except SystemExit as ended:
             if not run.is_up_command:
                 raise
