@@ -86,7 +86,12 @@ def converted_from_note(conversion: dict[str, Any] | None, url: str | None) -> s
     click.secho(f"\nThis folder was converted from {conversion.get('source')}; describing the conversion.", fg="cyan")
     if conversion.get("kind") == "transcode":
         return transcode_note(url or "", cast("Bitrate", conversion.get("bitrate")))
-    return conversion_note(url or "", conversion.get("sample_rate"), cast("BitDepth", conversion.get("bit_depth", 16)))
+    return conversion_note(
+        url or "",
+        conversion.get("sample_rate"),
+        cast("BitDepth", conversion.get("bit_depth", 16)),
+        copied_rates=conversion.get("copied_rates", []),
+    )
 
 
 def _say_declined(declined: SpectralsDeclined, uploaded: list[str]) -> None:

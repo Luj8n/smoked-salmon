@@ -182,12 +182,22 @@ def _fingerprint(path: str) -> str:
     return digest.hexdigest()
 
 
-def missing_files(folder: str, record: dict[str, Any]) -> list[str] | None:
-    """The recorded audio files that are not in folder, in order; None when the record does not list them."""
+def missing_files(
+    folder: str, record: dict[str, Any], *, source_files: Sequence[str] | None = None
+) -> list[str] | None:
+    """Find missing outputs, including any source tracks a downconversion omitted.
+
+    Downconversions keep the original filenames until salmon records a rename. Without a file map,
+    those original names can still be checked. A transcode needs its map to identify its outputs.
+    """
     files = recorded_files(record)
     if files is None:
-        return None
-    return sorted(path for path in set(files.values()) if not os.path.isfile(os.path.join(folder, path)))
+        if source_files is None:
+            return None
+        files = {name: name for name in source_files}
+    missing = set(source_files or ()) - files.keys()
+    missing.update(path for path in files.values() if not os.path.isfile(os.path.join(folder, path)))
+    return sorted(missing)
 
 
 def note_renamed(folder: str, renames: Sequence[tuple[str, str]]) -> None:
@@ -262,7 +272,14 @@ def _usable(data: Any, folder: str) -> bool:
         return False
     if kind == "transcode":
         return isinstance(bitrate, str) and bitrate in LAME_COMMAND_MAP
-    return _positive_int(bit_depth) and bit_depth in SOX_DEPTH_ARGS and _usable_rates(data.get("sample_rate"))
+    copied_rates = data.get("copied_rates", [])
+    return (
+        _positive_int(bit_depth)
+        and bit_depth in SOX_DEPTH_ARGS
+        and _usable_rates(data.get("sample_rate"))
+        and isinstance(copied_rates, list)
+        and all(map(_positive_int, copied_rates))
+    )
 
 
 def _names_folder(output: str, folder: str) -> bool:

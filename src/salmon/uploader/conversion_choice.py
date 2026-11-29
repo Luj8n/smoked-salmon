@@ -6,6 +6,8 @@ import asyncclick as click
 
 from salmon import cfg, interaction
 from salmon.config.validations import CONVERSION_KINDS, canonical_conversions
+from salmon.converter.downconverting import standard_sample_rate
+from salmon.errors import InvalidSampleRate
 from salmon.uploader.dupe_checker import (
     held_formats,
 )
@@ -42,19 +44,47 @@ def get_downconversion_options(rls_data, track_data, quiet: bool = False):
     4. mp3 320
     5. mp3 v0
 
-    A release whose files differ in sample rate gets only the MP3 transcodes: a lossless
-    downconversion has one target rate, and would upsample the files below it.
-    `quiet` leaves out the message saying so, for a caller that only asks whether there are options.
+    Mixed-rate FLACs can be converted to 16 bits per track when each output stays in its rate family.
     """
     if not track_data:
         return []
+    verdicts = _conversion_verdicts(rls_data, track_data)
+    if (
+        not quiet
+        and rls_data["encoding"] == "24bit Lossless"
+        and verdicts["16bit"][0] is None
+        and len({t["sample rate"] for t in track_data.values()}) > 1
+    ):
+        click.secho(f"No lossless downconversion: {verdicts['16bit'][1]}", fg="yellow")
+    return [option for option, _reason in verdicts.values() if option is not None]
 
-    rates = sorted({track["sample rate"] for track in track_data.values()})
-    if len(rates) > 1 and not quiet and rls_data["encoding"] == "24bit Lossless":
-        listed = ", ".join(f"{rate / 1000:g}" for rate in rates)
-        click.secho(f"No lossless downconversion: the files have different sample rates ({listed} kHz).", fg="yellow")
 
-    return [option for option, _reason in _conversion_verdicts(rls_data, track_data).values() if option is not None]
+def _mixed_16bit_option(track_data):
+    """Plan each file independently: SoX converts 24-bit tracks, the converter copies native 16-bit tracks."""
+    targets = {}
+    for name, track in track_data.items():
+        if not name.lower().endswith(".flac"):
+            return None, "mixed-rate downconversion requires FLAC tracks."
+        bits, rate = track.get("precision"), track["sample rate"]
+        if bits == 16 and rate in (44100, 48000):
+            targets[name] = rate
+        elif bits == 24 and rate >= 44100:
+            try:
+                targets[name] = standard_sample_rate(rate)
+            except InvalidSampleRate:
+                return None, f"no supported 16-bit downconversion for {rate / 1000:g} kHz."
+        else:
+            return None, "the tracks must be 24-bit FLAC or standard-rate 16-bit FLAC."
+    if not any(track.get("precision") == 24 for track in track_data.values()):
+        return None, "this release is already 16-bit."
+    rates = " / ".join(f"{rate / 1000:.1f}" for rate in sorted(set(targets.values())))
+    return {
+        "name": f"16bit {rates} kHz",
+        "action": "downconvert",
+        "target_bitdepth": 16,
+        "target_sample_rate": None,  # convert_folder resolves each 24-bit file's family.
+        "track_rates": targets,
+    }, None
 
 
 def _conversion_verdicts(rls_data, track_data) -> dict[str, tuple[dict[str, Any] | None, str | None]]:
@@ -99,7 +129,7 @@ def _conversion_verdicts(rls_data, track_data) -> dict[str, tuple[dict[str, Any]
     elif encoding != "24bit Lossless":
         verdicts["16bit"] = (None, "this release is already 16-bit.")
     elif mixed:
-        verdicts["16bit"] = (None, mixed_reason)
+        verdicts["16bit"] = _mixed_16bit_option(track_data)
     elif sample_rate < 44100:
         verdicts["16bit"] = (None, f"its sample rate is {sample_rate / 1000:g} kHz; this needs 44.1 kHz or more.")
     else:
@@ -270,10 +300,10 @@ async def prompt_downconversion_choice(
     # Get current format info for display
     encoding = rls_data["encoding"]
     if track_data:
-        sample_rate = next(iter(track_data.values()))["sample rate"]
+        rates = sorted({track["sample rate"] for track in track_data.values()})
         current_format = f"{encoding}"
         if encoding == "24bit Lossless" or encoding == "Lossless":
-            current_format += f" ({sample_rate / 1000:.1f} kHz)"
+            current_format += " (" + " / ".join(f"{rate / 1000:.1f}" for rate in rates) + " kHz)"
     else:
         current_format = encoding
 

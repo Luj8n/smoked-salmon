@@ -55,6 +55,30 @@ def _by_source_name(folder: str, audio_info: dict[str, Any]) -> dict[str, Any]:
     return {source: audio_info[path] for source, path in files.items()}
 
 
+def _conversion_description(task, track_data, converted_info, folder, base_url) -> str | None:
+    """Check the rate of each output against its own source, including files reused on another tracker."""
+    bits = task["target_bitdepth"]
+    rates = task.get("track_rates", {})
+    if rates and rates.keys() != converted_info.keys():
+        click.secho(f"  {folder} does not match the planned track list: not uploading it.", fg="red", bold=True)
+        return None
+    for name, actual in converted_info.items():
+        expected = rates.get(name, task["target_sample_rate"])
+        if (actual["precision"], actual["sample rate"]) != (bits, expected):
+            click.secho(
+                f"  {folder}: {name} is {actual['precision']} bit {actual['sample rate'] / 1000:g} kHz, "
+                f"expected {bits} bit {expected / 1000:g} kHz: not uploading it.",
+                fg="red",
+                bold=True,
+            )
+            return None
+    copied = [info["sample rate"] for info in track_data.values() if info.get("precision") == 16]
+    converted_rates = sorted(
+        {converted_info[name]["sample rate"] for name, info in track_data.items() if info.get("precision") != 16}
+    )
+    return generate_conversion_description(base_url, converted_rates, bits, copied_rates=copied)
+
+
 async def execute_downconversion_tasks(
     selected_tasks: list[dict[str, Any]],
     path: str,
@@ -122,7 +146,7 @@ async def execute_downconversion_tasks(
         if task["action"] == "downconvert":
             # Execute downconversion
             try:
-                sample_rate, new_path = await convert_folder(
+                _sample_rate, new_path = await convert_folder(
                     base_path,
                     bit_depth=task["target_bitdepth"],
                     sample_rate=task["target_sample_rate"],
@@ -148,16 +172,8 @@ async def execute_downconversion_tasks(
                 )
                 continue
             # Nor is it this conversion if its files are not in the format the task makes.
-            expected = (task["target_bitdepth"], task["target_sample_rate"])
-            found = sorted({(info["precision"], info["sample rate"]) for info in converted_info.values()})
-            if found != [expected]:
-                found_formats = ", ".join(f"{bits} bit {rate / 1000:g} kHz" for bits, rate in found)
-                click.secho(
-                    f"  {new_path} holds {found_formats} files, not {expected[0]} bit {expected[1] / 1000:g} kHz: "
-                    "not uploading it.",
-                    fg="red",
-                    bold=True,
-                )
+            description = _conversion_description(task, track_data, converted_info, new_path, base_url)
+            if description is None:
                 continue
             conversion_track_data = {name: {**track, **converted_info[name]} for name, track in track_data.items()}
 
@@ -166,7 +182,6 @@ async def execute_downconversion_tasks(
             conversion_metadata["format"], conversion_metadata["encoding"] = downconversion_format(task)
 
             # Generate description for conversion
-            description = generate_conversion_description(base_url, sample_rate, task["target_bitdepth"])
             click.secho(f"  Generated description: {description[:100]}...", fg="blue")
             await check_folder_structure(new_path, conversion_metadata["scene"], max_path_length=max_path_length)
 
@@ -178,7 +193,7 @@ async def execute_downconversion_tasks(
                 conversion_metadata,
                 cover_url,
                 conversion_track_data,
-                hybrid,
+                len({info["sample rate"] for info in converted_info.values()}) > 1,
                 lossy_master,
                 spectral_urls,
                 spectral_ids,

@@ -391,6 +391,30 @@ def test_a_recorded_downconversion_missing_a_file_is_refused_naming_it(made, tmp
     assert _snapshot(out) == before
 
 
+@pytest.mark.parametrize("record_version", ["no file list", "outputs only", "outputs and sources"])
+def test_reuse_refuses_a_native_flac_omitted_by_essential_only(made, tmp_path, record_version) -> None:
+    album = _album(tmp_path, 24, 96000)
+    native = "02. two.flac"
+    _write_flac(album / native, 44100, 16, title="Two")
+    out = _downconvert(album, tmp_path)
+    (out / native).unlink()
+    sidecar = Path(conversions._sidecar(str(out)))
+    record = json.loads(sidecar.read_text())
+    del record["files"][native]
+    record.pop("copied_rates", None)
+    if record_version == "no file list":
+        del record["files"]
+    if record_version != "outputs and sources":
+        del record["album_files"]
+    sidecar.write_text(json.dumps(record))
+    before = _snapshot(out)
+
+    with pytest.raises(UploadError, match=r"02\. two\.flac is missing"):
+        _downconvert(album, tmp_path)
+
+    assert _snapshot(out) == before
+
+
 def test_an_old_downconversion_record_whose_names_differ_is_refused(made, tmp_path) -> None:
     album = _album(tmp_path, 24, 96000)
     out = _downconvert(album, tmp_path)
@@ -400,7 +424,7 @@ def test_an_old_downconversion_record_whose_names_differ_is_refused(made, tmp_pa
     with pytest.raises(UploadError) as refused:
         _downconvert(album, tmp_path)
 
-    assert "is incomplete or not salmon's conversion of this album at these settings" in str(refused.value)
+    assert f"{os.path.join('CD1', f'01. {LONG}.flac')} is missing" in str(refused.value)
 
 
 # The upload of a reused conversion

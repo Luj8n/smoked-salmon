@@ -608,7 +608,7 @@ def test_a_run_selection_asks_no_tracker_of_the_run(monkeypatch, torrents: Path)
     ("encoding", "rates", "kind", "reason"),
     [
         ("24bit Lossless", (96000,), "24bit", "its sample rate is 96 kHz; this needs 176.4 kHz or more."),
-        ("24bit Lossless", (44100, 96000), "16bit", "the files have different sample rates (44.1, 96 kHz)."),
+        ("24bit Lossless", (44100, 96000), "16bit", "the tracks must be 24-bit FLAC or standard-rate 16-bit FLAC."),
         ("24bit Lossless", (22050,), "16bit", "its sample rate is 22.05 kHz; this needs 44.1 kHz or more."),
         ("Lossless", (44100,), "16bit", "this release is already 16-bit."),
         ("Lossless", (44100,), "24bit", "this release is 16-bit, not 24-bit."),

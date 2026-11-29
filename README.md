@@ -350,6 +350,10 @@ Give `24bit`, `16bit`, `320` or `V0`, comma-separated, or `none` or `all`. Forma
 left out. Without `--conversions`, the picker lists every offered conversion, to be picked by number, only when
 `upload.conversions` names one on offer; the config only changes the default answer.
 
+For a mixed-rate FLAC release, the 16-bit conversion keeps native 16-bit tracks at 44.1 or 48 kHz and
+converts each supported 24-bit track to 44.1 or 48 kHz in its own sample-rate family. Its torrent description
+lists the output rates, the SoX commands used, and how many tracks were copied unchanged.
+
 To see what an upload would send, without sending anything, add `--dry-run`:
 ```bash
 salmon up /data/path/to/album -s WEB --dry-run

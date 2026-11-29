@@ -92,6 +92,7 @@ def test_a_corrupt_sidecar_is_ignored_and_replaced(tmp_path) -> None:
         {"source": "/x", "kind": "downconvert", "bit_depth": 32, "sample_rate": 44100},
         {"source": "/x", "kind": "downconvert", "bit_depth": 16, "sample_rate": "44100"},
         {"source": "/x", "kind": "downconvert", "bit_depth": 16, "sample_rate": []},
+        {**DOWNCONVERT, "copied_rates": ["44100"]},
         {"source": "/x", "kind": ["transcode"], "bitrate": "V0"},
         {"source": "/x", "kind": "transcode", "bitrate": ["V0"]},
         {"source": "/x", "kind": "downconvert", "bit_depth": [16], "sample_rate": 44100},
@@ -177,6 +178,7 @@ def _stub_convert(monkeypatch, out, items):
         return None
 
     monkeypatch.setattr(dc, "_validate_lossless", lambda _path: None)
+    monkeypatch.setattr(dc, "gather_audio_info", lambda _path: {})
     monkeypatch.setattr(dc, "_build_output_path", lambda *_a: str(out))
     monkeypatch.setattr(dc, "_collect_convert_items", lambda *_a: items)
     monkeypatch.setattr(dc, "_copy_extra_files", lambda *_a, **_k: None)
@@ -196,6 +198,7 @@ def test_convert_folder_records_its_output(tmp_path, monkeypatch) -> None:
     assert _facts(str(out)) == {
         **DOWNCONVERT,
         "source": str(src),
+        "copied_rates": [],
         "files": {"01.flac": "01.flac"},
         "album_files": [],
         "source_fingerprints": {},
@@ -219,6 +222,7 @@ def test_a_mixed_family_folder_records_every_target_rate(tmp_path, monkeypatch) 
         **DOWNCONVERT,
         "source": str(src),
         "sample_rate": [44100, 48000],
+        "copied_rates": [],
         "files": files,
         "album_files": [],
         "source_fingerprints": {},
@@ -663,10 +667,11 @@ NOTE = "[b]Transcode process:[/b]"
 
 
 @pytest.mark.usefixtures("image_uploads")
-def test_a_converted_folder_uploaded_on_its_own_describes_the_conversion(monkeypatch, tmp_path, dirs) -> None:
+@pytest.mark.parametrize("record", [DOWNCONVERT, {**DOWNCONVERT, "copied_rates": [44100]}], ids=["legacy", "mixed"])
+def test_a_converted_folder_uploaded_on_its_own_describes_the_conversion(monkeypatch, tmp_path, dirs, record) -> None:
     _library, downloads, torrents = dirs
     album = _album(tmp_path / "seeding" / "Album [WEB FLAC]")
-    _write_record(album, DOWNCONVERT)
+    _write_record(album, record)
 
     run = _run_up(monkeypatch, album, torrents)
 
@@ -679,8 +684,11 @@ def test_a_converted_folder_uploaded_on_its_own_describes_the_conversion(monkeyp
         assert "[img=https://images.test/" in upload["release_desc"]
         assert upload["release_desc"].count("Uploaded with") == 1
         assert "sox input.flac -R -G -b 16 output.flac rate -v -L 44100 dither" in upload["release_desc"]
+        assert ("1 track was copied unchanged at 16 bit / 44.1 kHz." in upload["release_desc"]) == (
+            "copied_rates" in record
+        )
     # The renamed folder carries the record along, and no torrent holds it.
-    assert _facts(str(downloads / RENAMED)) == DOWNCONVERT
+    assert _facts(str(downloads / RENAMED)) == record
     for upload in uploads:
         lines = _torrent_lines(upload["file_input"][1])
         assert not any("salmon-conversions" in line or ".json" in line for line in lines), lines

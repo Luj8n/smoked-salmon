@@ -163,7 +163,7 @@ def test_converted_folder_in_another_format_is_skipped_and_the_next_task_runs(
 
     assert uploads == [(str(tmp_path / "converted 16"), 16)]
     out = capsys.readouterr().out
-    assert f"{tmp_path / 'converted 24'} holds {found} files, not 24 bit 96 kHz: not uploading it." in out
+    assert f"{SOURCE_NAMES[0]} is {found}, expected 24 bit 96 kHz: not uploading it." in out
 
 
 def _run_downconversions() -> None:
@@ -222,9 +222,7 @@ def test_unreadable_converted_folder_leaves_the_main_upload_seeded(monkeypatch, 
     assert f"Could not read {tmp_path / 'converted 24'}" in out
 
 
-def test_a_hybrid_release_is_offered_no_downconversion_and_no_file_is_converted(
-    monkeypatch, capsys, tmp_path: Path
-) -> None:
+def test_an_unsupported_mixed_rate_release_is_offered_only_mp3s(monkeypatch, capsys, tmp_path: Path) -> None:
     converted: list[Any] = []
 
     async def convert_folder(*args, **kwargs):
@@ -236,14 +234,12 @@ def test_a_hybrid_release_is_offered_no_downconversion_and_no_file_is_converted(
 
     monkeypatch.setattr(conversion_upload, "transcode_folder", transcode_folder)
     uploads, manager = _run_up(
-        monkeypatch, tmp_path, _unreadable_flac, _track_data(96000, 44100), convert_folder=convert_folder, choice="*"
+        monkeypatch, tmp_path, _unreadable_flac, _track_data(96000, 64000), convert_folder=convert_folder, choice="*"
     )
 
     assert converted == []
     assert [path for path, _ in uploads] == [str(tmp_path / "mp3 320"), str(tmp_path / "mp3 V0")]
-    assert (
-        "No lossless downconversion: the files have different sample rates (44.1, 96 kHz)." in capsys.readouterr().out
-    )
+    assert "No lossless downconversion: no supported 16-bit downconversion for 64 kHz." in capsys.readouterr().out
 
 
 def _run_up(monkeypatch, tmp_path: Path, broken, track_data, convert_folder=None, choice="1 2"):
@@ -302,14 +298,20 @@ def _run_up(monkeypatch, tmp_path: Path, broken, track_data, convert_folder=None
     return uploads, manager
 
 
-@pytest.mark.parametrize("rates", [(96000, 44100), (192000, 44100), (96000, 48000)])
-def test_a_release_with_mixed_sample_rates_gets_only_the_transcodes(capsys, rates: tuple[int, ...]) -> None:
+@pytest.mark.parametrize(
+    ("rates", "targets"),
+    [
+        ((96000, 44100), [48000, 44100]),
+        ((192000, 44100), [48000, 44100]),
+        ((96000, 48000), [48000, 48000]),
+    ],
+)
+def test_a_mixed_rate_release_downconverts_each_track_in_its_own_family(rates, targets):
     options = conversion_choice.get_downconversion_options(_metadata(), _track_data(*rates))
-
-    assert [option["name"] for option in options] == ["MP3 320", "MP3 V0"]
-    listed = ", ".join(f"{rate / 1000:g}" for rate in sorted(rates))
-    message = f"No lossless downconversion: the files have different sample rates ({listed} kHz)."
-    assert capsys.readouterr().out.count(message) == 1
+    flac, *mp3s = options
+    assert flac["target_bitdepth"] == 16 and flac["target_sample_rate"] is None
+    assert flac["track_rates"] == dict(zip(SOURCE_NAMES, targets, strict=True))
+    assert [o["name"] for o in mp3s] == ["MP3 320", "MP3 V0"]
 
 
 @pytest.mark.parametrize(
@@ -327,3 +329,14 @@ def test_a_release_at_one_sample_rate_still_gets_its_downconversions(capsys, rat
 async def _same_group(_site, group_id, *_args):
     """Stands in for recheck_edition: the group picked or given is kept."""
     return group_id
+
+
+def test_a_correct_set_of_output_rates_on_the_wrong_tracks_is_refused(capsys):
+    source = _track_data(44100, 96000)
+    source[SOURCE_NAMES[0]]["precision"] = 16
+    task = conversion_choice.get_downconversion_options(_metadata(), source)[0]
+    wrong = {
+        name: {"precision": 16, "sample rate": rate} for name, rate in zip(SOURCE_NAMES, [48000, 44100], strict=True)
+    }
+    assert conversion_upload._conversion_description(task, source, wrong, "/converted", "https://example.com") is None
+    assert "expected 16 bit 44.1 kHz: not uploading it" in capsys.readouterr().out

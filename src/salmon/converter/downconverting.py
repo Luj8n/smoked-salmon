@@ -1,6 +1,7 @@
 import os
 import re
 import shutil
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
@@ -8,6 +9,7 @@ from typing import Any, Literal
 import anyio
 import asyncclick as click
 import msgspec
+from mutagen.flac import FLAC
 
 from salmon import cfg
 from salmon.common.constants import IMAGE_EXTENSIONS, LOSSY_EXTENSIONS
@@ -58,7 +60,7 @@ class ConvertItem(msgspec.Struct, frozen=True):
 # ---------------------------------------------------------------------------
 
 
-def _resolve_sample_rate(sample_rate: int) -> int:
+def standard_sample_rate(sample_rate: int) -> int:
     """Determine the standard sample rate family for a given rate.
 
     Args:
@@ -106,7 +108,7 @@ def _build_output_path(path: str, bit_depth: BitDepth, sample_rate: int | None, 
         target_rate = sample_rate
         if target_rate is None:
             (source_rate,) = {info["sample rate"] for info in audio_info.values()}
-            target_rate = _resolve_sample_rate(source_rate)
+            target_rate = standard_sample_rate(source_rate)
         new_token = resolution_token({"_": {"precision": bit_depth, "sample rate": target_rate}})
         if new_token:
             foldername = swap_resolution_token(foldername, current_token, new_token)
@@ -136,6 +138,7 @@ def _collect_convert_items(
     path: str,
     new_path: str,
     sample_rate: int | None,
+    audio_info: dict[str, Any],
 ) -> list[ConvertItem]:
     """Collect all 24-bit FLAC files and compute their output paths and target rates.
 
@@ -143,13 +146,13 @@ def _collect_convert_items(
         path: Source album directory path.
         new_path: Destination album directory path.
         sample_rate: Explicit target sample rate, or None for automatic.
+        audio_info: The source files and their measured formats.
 
     Returns:
         List of ConvertItem structs.
     """
     src_path = Path(path)
     dst_path = Path(new_path)
-    audio_info = gather_audio_info(path)
 
     items: list[ConvertItem] = []
     for info_file, file_info in audio_info.items():
@@ -158,7 +161,7 @@ def _collect_convert_items(
         src_file = src_path / info_file
         rel = Path(info_file)
         dst_file = dst_path / rel
-        target_rate = sample_rate if sample_rate else _resolve_sample_rate(file_info["sample rate"])
+        target_rate = sample_rate if sample_rate else standard_sample_rate(file_info["sample rate"])
         items.append(
             ConvertItem(
                 src=str(src_file),
@@ -211,7 +214,7 @@ def _copy_extra_files(
         path: Source album directory path.
         new_path: Destination album directory path.
         convert_srcs: Set of source paths that will be converted (to exclude).
-        essential_only: If True, only copy image files; skip everything else.
+        essential_only: If True, copy only FLAC and image files.
     """
     src_path = Path(path)
     dst_path = Path(new_path)
@@ -221,13 +224,26 @@ def _copy_extra_files(
             continue
         rel = p.relative_to(src_path)
         unwanted = is_torrent_file(p.name) or is_apple_double(p.name)
-        if unwanted or (essential_only and p.suffix.lower() not in IMAGE_EXTENSIONS):
+        if unwanted or (essential_only and p.suffix.lower() != ".flac" and p.suffix.lower() not in IMAGE_EXTENSIONS):
             click.secho(f"Skip  {rel}", fg="yellow")
             continue
         out = dst_path / rel
         out.parent.mkdir(parents=True, exist_ok=True)
         click.secho(f"Copy  {rel}", fg="cyan")
         shutil.copy(p, out)
+
+
+def _restore_flac_pictures(source: str, converted: str) -> None:
+    """SoX carries FLAC comments but drops the picture blocks. Restore them on the fresh output only."""
+    if not source.lower().endswith(".flac"):
+        return
+    pictures = FLAC(source).pictures
+    if pictures:
+        output = FLAC(converted)
+        output.clear_pictures()
+        for picture in pictures:
+            output.add_picture(picture)
+        output.save(padding=lambda _: 0)
 
 
 async def _convert_audio_files(
@@ -265,6 +281,7 @@ async def _convert_audio_files(
             if err:
                 click.secho(err, fg="yellow")
             raise UploadError(f"sox conversion failed for {os.path.basename(item.src)} with code {result.returncode}")
+        await anyio.to_thread.run_sync(_restore_flac_pictures, item.src, item.dst)
 
     file_paths = [item.src for item in items]
     await process_tracks(file_paths, _convert_one, "Converting")
@@ -281,56 +298,47 @@ def _recorded_rate(items: list[ConvertItem]) -> int | list[int]:
     return rates[0] if len(rates) == 1 else rates
 
 
-def _check_finished_conversion(path: str, new_path: str, items: list[ConvertItem], bit_depth: BitDepth) -> None:
-    """Make sure new_path holds every converted file and a record that it is this conversion of path.
-
-    The record is written after the last file, so a run that died has none. It lists the files the conversion
-    wrote, under the names the folder check may have shortened since; a record from before it did is checked
-    against the names this conversion would give them.
-
-    Raises:
-        UploadError: new_path is not this conversion, complete.
-    """
+def _check_finished_conversion(
+    path: str, new_path: str, items: list[ConvertItem], bit_depth: BitDepth, album_files: list[str]
+) -> None:
+    """Verify the conversion's source, settings and all output files before reusing the folder."""
     record = conversion_of(new_path)
-    # The name alone can match: a 16-bit conversion at 44.1 kHz and at 48 kHz can share one.
     wanted = {"kind": "downconvert", "bit_depth": bit_depth, "sample_rate": _recorded_rate(items)}
-    recorded = None if record is None else recorded_files(record)
     if (
-        record is not None
-        and os.path.realpath(record["source"]) == os.path.realpath(source_of(path))
-        and all(record.get(key) == value for key, value in wanted.items())
-        # A track the album gained or lost since is not in this conversion, or no longer in the album.
-        and (recorded is None or _records_these_files(path, new_path, items, record, recorded))
+        record is None
+        or os.path.realpath(record["source"]) != os.path.realpath(source_of(path))
+        or any(record.get(key) != value for key, value in wanted.items())
+        or not _records_these_files(record, album_files)
     ):
-        # Its files carry the tags and pictures the tracks had then: a retag since would go up without them.
-        if changed := changed_sources(path, record):
-            raise UploadError(
-                f"{new_path} is salmon's conversion of this album at these settings, from before "
-                f"{changed_tracks(changed)}: remove it and run again."
-            )
-        missing = missing_files(new_path, record)
-        if missing:
-            raise UploadError(
-                f"{new_path} is salmon's conversion of this album at these settings, but {', '.join(missing)} "
-                f"{'is' if len(missing) == 1 else 'are'} missing: remove it and run again."
-            )
-        if missing is not None or all(os.path.isfile(item.dst) for item in items):
-            return
-    raise UploadError(
-        f"{new_path} is incomplete or not salmon's conversion of this album at these settings: remove it and run again."
-    )
+        raise UploadError(
+            f"{new_path} is incomplete or not salmon's conversion of this album at these settings: "
+            "remove it and run again."
+        )
+    if changed := changed_sources(path, record):
+        raise UploadError(
+            f"{new_path} is salmon's conversion of this album at these settings, from before "
+            f"{changed_tracks(changed)}: remove it and run again."
+        )
+    if missing := missing_files(new_path, record, source_files=album_files):
+        raise UploadError(
+            f"{new_path} is salmon's conversion of this album at these settings, but {', '.join(missing)} "
+            f"{'is' if len(missing) == 1 else 'are'} missing: remove it and run again."
+        )
 
 
-def _records_these_files(
-    path: str, new_path: str, items: list[ConvertItem], record: dict[str, Any], recorded: dict[str, str]
-) -> bool:
-    """Whether a record lists the album's files as they are now: each one to convert, and none since gone."""
-    album_files = record.get("album_files")
-    if isinstance(album_files, list):
-        return sorted(album_files) == sorted(get_audio_files(path))
-    # A record from before records listed the album's files: --essential-only leaves 16-bit ones out of it.
-    converted = {os.path.relpath(item.dst, new_path) for item in items}
-    return converted <= recorded.keys() and all(os.path.isfile(os.path.join(path, source)) for source in recorded)
+def _records_these_files(record: dict[str, Any], album_files: list[str]) -> bool:
+    """Check the album's inventory and that each recorded output belongs to a distinct source track."""
+    inventory = record.get("album_files")
+    if inventory is not None and not (
+        isinstance(inventory, list)
+        and all(isinstance(name, str) for name in inventory)
+        and sorted(inventory) == album_files
+    ):
+        return False
+    recorded = recorded_files(record)
+    if recorded is None:
+        return "files" not in record
+    return recorded.keys() <= set(album_files) and len(set(recorded.values())) == len(recorded)
 
 
 async def convert_folder(
@@ -346,8 +354,7 @@ async def convert_folder(
         path: Path to the source album directory.
         bit_depth: Target bit depth. Defaults to 16.
         sample_rate: Target sample rate. None for automatic detection.
-        essential_only: If True, only image files are copied; all other extra
-            files (scans, cues, logs, etc.) are skipped.
+        essential_only: If True, keep audio and images only.
         output_dir: Directory the output goes into; the source's own directory by default.
 
     Returns:
@@ -362,12 +369,13 @@ async def convert_folder(
     # Before the tracks are read: one changed while the conversion runs then differs from its record.
     album_files = sorted(get_audio_files(path))
     fingerprints = source_fingerprints(path, album_files)
-    items = _collect_convert_items(path, new_path, sample_rate)
+    audio_info = gather_audio_info(path)
+    items = _collect_convert_items(path, new_path, sample_rate, audio_info)
     if os.path.isdir(new_path):
         # Never removed: unlike a transcode's, this name can belong to a folder the user made.
         # With nothing left to convert, a record still tells an album that lost its last 24-bit track.
         if items or conversion_of(new_path) is not None:
-            _check_finished_conversion(path, new_path, items, bit_depth)
+            _check_finished_conversion(path, new_path, items, bit_depth, album_files)
         click.secho(f"{new_path} already exists.", fg="yellow")
         return sample_rate, new_path
 
@@ -386,6 +394,9 @@ async def convert_folder(
             kind="downconvert",
             bit_depth=bit_depth,
             sample_rate=_recorded_rate(items),
+            copied_rates=sorted(
+                info["sample rate"] for name, info in audio_info.items() if name in files and info["precision"] == 16
+            ),
             files=files,
             # Every audio file of the album, the 16-bit ones copied as they are too: to tell when it gains or loses one.
             album_files=album_files,
@@ -394,23 +405,32 @@ async def convert_folder(
     return final_rate or sample_rate, new_path
 
 
-def conversion_note(url: str, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16) -> str:
+def conversion_note(
+    url: str, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16, *, copied_rates: Sequence[int] = ()
+) -> str:
     """The source and the sox commands of a conversion, without the specifics line or the footer."""
     if not sample_rate:
         return ""
     rates = [sample_rate] if isinstance(sample_rate, int) else list(sample_rate)
     depth_args = " ".join(SOX_DEPTH_ARGS[bit_depth])
     sox_cmds = "\n".join(f"sox input.flac {depth_args} output.flac rate -v -L {rate} dither" for rate in rates)
-    return f"[b]Source:[/b] {url}\n[b]Transcode process:[/b] [code]{sox_cmds}[/code]\n"
+    copied = "".join(
+        f"{count} {'track was' if count == 1 else 'tracks were'} copied unchanged at 16 bit / {rate / 1000:g} kHz.\n"
+        for rate, count in sorted(Counter(copied_rates).items())
+    )
+    return f"[b]Source:[/b] {url}\n[b]Transcode process:[/b] [code]{sox_cmds}[/code]\n{copied}"
 
 
-def generate_conversion_description(url: str, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16) -> str:
+def generate_conversion_description(
+    url: str, sample_rate: int | Sequence[int] | None, bit_depth: BitDepth = 16, *, copied_rates: Sequence[int] = ()
+) -> str:
     """Generate a BBCode description for the conversion process.
 
     Args:
         url: Source URL for attribution.
         sample_rate: The sample rate used in conversion; several when a mixed-family folder kept each track's family.
         bit_depth: Target bit depth (16 or 24).
+        copied_rates: Rates of tracks copied unchanged, one entry per file.
 
     Returns:
         Formatted description string.
@@ -418,10 +438,10 @@ def generate_conversion_description(url: str, sample_rate: int | Sequence[int] |
     if not sample_rate:
         return ""
     rates = [sample_rate] if isinstance(sample_rate, int) else list(sample_rate)
-    specifics = " / ".join(f"{rate / 1000:.01f}" for rate in rates)
+    specifics = " / ".join(f"{rate / 1000:.01f}" for rate in sorted(set(rates).union(copied_rates)))
     return (
         f"Encode Specifics: {bit_depth} bit {specifics} kHz\n"
-        f"{conversion_note(url, sample_rate, bit_depth)}"
+        f"{conversion_note(url, sample_rate, bit_depth, copied_rates=copied_rates)}"
         f"[hr]Uploaded with [url=https://github.com/smokin-salmon/smoked-salmon]"
         f"[b]smoked-salmon[/b] v{get_version()}[/url] (modified version)"
     )

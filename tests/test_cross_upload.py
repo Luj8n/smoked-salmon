@@ -2716,10 +2716,10 @@ def test_the_pieces_are_checked_before_the_audio_is_read_for_the_16bit_rule(monk
     assert run.target.sent == []
 
 
-def test_downconvert_of_a_release_with_mixed_sample_rates_is_refused_before_any_request_to_target(
+def test_downconvert_of_a_release_with_an_unsupported_rate_is_refused_before_any_request_to_target(
     monkeypatch, dirs
 ) -> None:
-    album = _album(dirs.downloads / FOLDER, 96000, 44100, bits=24)
+    album = _album(dirs.downloads / FOLDER, 96000, 64000, bits=24)
 
     def prepare(source: FakeTracker, _target: FakeTracker) -> None:
         source.torrents[TORRENT_ID] = _ops_answer(album)

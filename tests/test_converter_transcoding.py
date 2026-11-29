@@ -184,6 +184,14 @@ def test_a_downconversion_still_keeps_subfolder_extras(tmp_path: Path) -> None:
     assert _tree(out) == ["Scans/01.jpg", "cover.jpg", "info.txt"]
 
 
+def test_essential_only_downconversion_copies_native_flacs_alongside_the_converted_ones(tmp_path: Path) -> None:
+    album, out = _scans_album(tmp_path), tmp_path / "out"
+    (album / "02.flac").write_bytes(b"native audio")
+    dc._copy_extra_files(str(album), str(out), frozenset({str(album / "01.flac")}), essential_only=True)
+    assert _tree(out) == ["02.flac", "Scans/01.jpg", "cover.jpg"]
+    assert (out / "02.flac").read_bytes() == b"native audio"
+
+
 def test_disc_folders_still_get_their_mp3s_and_no_loose_files(tmp_path: Path) -> None:
     album = tmp_path / "src"
     for cd in ("CD1", "CD2"):
