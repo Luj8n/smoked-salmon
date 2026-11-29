@@ -18,9 +18,11 @@ from salmon.constants import ARTIST_IMPORTANCES, RELEASE_TYPES
 from salmon.errors import InvalidMetadataError
 from salmon.proxy import session_kwargs
 from salmon.sources.qobuz import QobuzBase
+from salmon.tagger.ai_artists import artist_case_conflicts, artist_entries, case_changes, guard_artist_case
 from salmon.tagger.ai_genres import guard_genres
 from salmon.tagger.ai_release_type import RELEASE_TYPE_GUIDANCE, guard_release_type, resolve_release_type
 from salmon.tagger.ai_sources import ScrapedMetadata, qobuz_public_page
+from salmon.tagger.combine import rename_track_artists
 from salmon.tagger.sources.base import standardize_genres
 
 # openai takes about 0.3 s to import, so it is imported where a review runs, not when salmon starts.
@@ -115,6 +117,13 @@ Research:
 
 Fields:
 - artists: separate credited names with the schema's roles. Preserve credited spelling and stylization.
+  Check the release's artist byline for intentional capitalization, including lowercase and mixed case.
+  Use supplied links to the exact release (including Apple Music) to check the byline. When spellings
+  differ, compare with the artist's own release credit, e.g. on Bandcamp. Weigh the actual bylines.
+  Store counts, cover typography, label names and rights lines alone do not settle artist spelling.
+  If sources disagree, briefly explain your choice. If inconclusive, keep the current spelling.
+  For a case change cite "artists: <exact credited name>" as a separate supports entry,
+  or identify the supplied store credit in the summary.
   Do not split a band's name or invent guests from its members. Inspect credits when roles are unclear;
   explain removals or role changes and cite artist evidence. Use individual compilation artists when known.
   Classical composers and conductors have separate roles; performers are main/guest. Credit the mixer/compiler
@@ -224,6 +233,14 @@ def _format_prompt(
             json.dumps(album_metadata_snapshot(tag_baseline), indent=2, ensure_ascii=False),
         ]
     )
+    if variants := artist_case_conflicts(metadata, tag_baseline):
+        prompt.extend(
+            [
+                "",
+                "Conflicting artist bylines to check (spellings and sources):",
+                json.dumps(variants, ensure_ascii=False),
+            ]
+        )
     if user_instruction:
         prompt.extend(["", "Additional user instruction for this pass:", user_instruction])
     return "\n".join(prompt)
@@ -558,20 +575,19 @@ async def _url_explicitly_names_label(url: str, label: str) -> bool | None:
     return _page_explicitly_names_label(page_text, label)
 
 
-def _guard_ai_artist_change(metadata: dict[str, Any], review: dict[str, Any], opened_page_urls: set[str]) -> str | None:
+def _guard_ai_artist_change(
+    metadata: dict[str, Any], review: dict[str, Any], opened_artist_citations: list
+) -> str | None:
     review_metadata = review.get("metadata")
     if not isinstance(review_metadata, dict) or "artists" not in review_metadata:
         return None
 
-    current_artists = _normalize_artist_entries(metadata.get("artists"))
-    proposed_artists = _normalize_artist_entries(review_metadata.get("artists"))
+    current_artists = artist_entries(metadata.get("artists"))
+    proposed_artists = artist_entries(review_metadata.get("artists"))
     if not current_artists or not proposed_artists:
         return None
 
-    if any(
-        _normalize_evidence_url(citation.get("url")) in opened_page_urls
-        for citation in _iter_field_citations(review, "artists")
-    ):
+    if opened_artist_citations:
         return None
 
     proposed_names = {artist["name"].casefold() for artist in proposed_artists}
@@ -710,7 +726,13 @@ async def _apply_ai_review_guardrails(
     ]
     warnings.extend(w for w in guard_genres(metadata, sanitized_review, genre_citations) if w not in warnings)
 
-    artist_warning = _guard_ai_artist_change(metadata, sanitized_review, opened_page_urls)
+    artist_citations = [
+        citation
+        for citation in _iter_field_citations(sanitized_review, "artists")
+        if _normalize_evidence_url(citation.get("url")) in opened_page_urls
+    ]
+    warnings.extend(guard_artist_case(metadata, sanitized_review, artist_citations))
+    artist_warning = _guard_ai_artist_change(metadata, sanitized_review, artist_citations)
     if artist_warning:
         warnings.append(artist_warning)
 
@@ -989,39 +1011,8 @@ def _normalize_list(values: list[str] | None) -> list[str]:
     return deduped
 
 
-def _normalize_artist_entries(values: Any) -> list[dict[str, str]]:
-    if not values:
-        return []
-
-    deduped: list[dict[str, str]] = []
-    seen: set[tuple[str, str]] = set()
-    for value in values:
-        if isinstance(value, dict):
-            name = value.get("name")
-            role = value.get("role")
-        elif isinstance(value, (list, tuple)) and len(value) >= 2:
-            name, role = value[0], value[1]
-        else:
-            continue
-
-        if not isinstance(name, str) or not isinstance(role, str):
-            continue
-        normalized_name = name.strip()
-        normalized_role = role.strip().lower()
-        if not normalized_name or normalized_role not in ARTIST_IMPORTANCES:
-            continue
-
-        signature = (normalized_name, normalized_role)
-        if signature in seen:
-            continue
-        seen.add(signature)
-        deduped.append({"name": normalized_name, "role": normalized_role})
-
-    return deduped
-
-
 def _normalize_artist_tuples(values: Any) -> list[tuple[str, str]]:
-    return [(artist["name"], artist["role"]) for artist in _normalize_artist_entries(values)]
+    return [(artist["name"], artist["role"]) for artist in artist_entries(values)]
 
 
 def _iter_review_metadata(review: dict[str, Any]):
@@ -1036,7 +1027,7 @@ def _iter_review_metadata(review: dict[str, Any]):
 
 def _normalize_review_metadata_value(field: str, value: Any) -> Any:
     if field == "artists":
-        return _normalize_artist_entries(value)
+        return artist_entries(value)
     if field in NORMALIZED_METADATA_FIELDS:
         return _normalize_list(value)
     return value
@@ -1081,6 +1072,9 @@ def apply_ai_metadata_result(
     for field, value in _iter_review_metadata(review):
         updated[field] = _resolve_review_metadata_value(field, updated.get(field), value, source_url)
 
+    changes = case_changes(metadata.get("artists"), updated.get("artists"))
+    if changes:
+        rename_track_artists(updated.get("tracks", {}), {key: new for key, (_, new) in changes.items()})
     return updated
 
 
@@ -1106,7 +1100,8 @@ def build_ai_review_diff(
         before_text = _format_diff_value(before)
         after_text = _format_diff_value(after)
         if before_text != after_text:
-            lines.append(f"{field}: {before_text} -> {after_text}")
+            note = " (applies to matching track credits)" if field == "artists" and case_changes(before, after) else ""
+            lines.append(f"{field}: {before_text} -> {after_text}{note}")
     return lines
 
 
@@ -1153,7 +1148,7 @@ def _format_diff_value(value: Any) -> str:
         return "(empty)"
     if isinstance(value, list):
         if value and all(isinstance(item, (dict, list, tuple)) for item in value):
-            artists = _normalize_artist_entries(value)
+            artists = artist_entries(value)
             return ", ".join(f"{artist['name']} [{artist['role']}]" for artist in artists) if artists else "(empty)"
         return ", ".join(value) if value else "(empty)"
     text = str(value)
@@ -1260,6 +1255,9 @@ async def review_metadata_with_ai(  # noqa: C901
             return await _finalize_manual_review(current_metadata, validator, manual_review)
 
         review, guardrail_warnings = await _apply_ai_review_guardrails(current_metadata, review, source_url)
+        for variants in artist_case_conflicts(current_metadata, tag_baseline):
+            credits = " / ".join(f"{name} ({', '.join(sources)})" for name, sources in variants.items())
+            click.echo(f"Artist spellings: {credits}")
         diff_lines = build_ai_review_diff(current_metadata, review, source_url)
         summary = _review_summary(review, diff_lines, guardrail_warnings)
         if summary:

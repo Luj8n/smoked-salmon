@@ -9,6 +9,11 @@ a public page is inaccessible. With web search enabled, a Qobuz player link also
 link for the same album ID. A citation marked `[no recorded page visit]` has no matching page visit in
 the provider's log.
 
+When artist bylines differ in capitalization, the reviewer sees which spelling came from each store
+and the file tags. It can check the artist’s own release credit and the supplied store links. A suggested
+case change needs that exact spelling in a selected store’s artist credits or in an artist citation
+from a page the reviewer opened. Applying it carries the spelling to matching track credits.
+
 Release types use RED's categories for both RED and OPS; the review explains its choice.
 Genre additions and removals each need a citation from an opened page naming the genre in question.
 Salmon keeps existing genres when a source only lists a different genre. It flags likely spelling mistakes for review.

@@ -154,7 +154,8 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
         for track in disc.values():
             track.pop("artist_variations", None)
 
-    _correct_artists(base["tracks"])
+    corrections = {_correction_key(name): to for name, to in cfg.metadata.corrections.artists.items()}
+    rename_track_artists(base["tracks"], corrections)
     base["artists"], base["tracks"] = generate_artists(base["tracks"])
     base["genres"] = standardize_genres(_correct_genres(base["genres"]))
     base["label"] = determine_label_type(base["label"], base["artists"])
@@ -165,9 +166,8 @@ def _correction_key(name):
     return name.strip().casefold()
 
 
-def _correct_artists(tracks):
-    """Rename each track artist that [metadata.corrections] artists names, keeping its role."""
-    corrections = {_correction_key(name): to for name, to in cfg.metadata.corrections.artists.items()}
+def rename_track_artists(tracks, corrections):
+    """Apply name replacements keyed by stripped, case-folded name, preserving track roles and order."""
     if not corrections:
         return
     for disc in tracks.values():
