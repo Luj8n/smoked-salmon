@@ -11,6 +11,7 @@ import salmon.converter
 import salmon.cross_upload
 import salmon.images
 import salmon.reports
+import salmon.request_search
 import salmon.search
 import salmon.tagger
 import salmon.uploader

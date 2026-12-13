@@ -3,8 +3,8 @@ from typing import Any
 
 from salmon.errors import ScrapeError
 from salmon.search.base import (
-    IdentData,
     SearchMixin,
+    StreamingRelease,
 )
 from salmon.sources.qobuz import QobuzBase
 
@@ -45,12 +45,13 @@ class Searcher(QobuzBase, SearchMixin):
                     ed_title = ", ".join(format_details) if format_details else None
 
                     releases[rls["id"]] = (
-                        IdentData(
+                        StreamingRelease(
                             artists,
                             title,
                             year,
                             track_count,
                             "WEB",
+                            streamable=rls.get("streamable"),
                         ),
                         self.format_result(
                             artists,

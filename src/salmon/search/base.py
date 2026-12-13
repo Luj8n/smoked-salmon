@@ -55,6 +55,10 @@ class IdentData(msgspec.Struct, frozen=True):
     source: str
 
 
+class StreamingRelease(IdentData, frozen=True):
+    streamable: bool | None = None  # Only when the catalog reports album availability.
+
+
 class SearchMixin(ABC):
     @abstractmethod
     async def search_releases(self, searchstr: str, limit: int) -> tuple[str, dict[str, Any] | None]:

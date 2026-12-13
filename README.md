@@ -408,6 +408,34 @@ seedbox copy or client add is a 3.
 
 You can get help directly from the CLI by appending --help to any command. This is especially useful for the up command which has a lot of possible options.
 
+### Find open requests in streaming catalogs
+
+```bash
+salmon requests -t RED
+salmon requests -t RED,OPS --pages 5 --min-bounty 1GB
+salmon requests -t OPS --start-page 6 --store Tidal --store Qobuz
+```
+
+`salmon requests` reads one page per named tracker by default, up to 10 pages each with `--pages`. Each tracker
+gets the usual login check and one search per page, subject to the shared rate limit and retries. The command
+filters those pages locally for open music requests that accept WEB, then shows matches in descending bounty
+order. Bounties use binary units (1GB means 1 GiB). It never uploads or fills a request.
+
+The command searches Qobuz, Tidal and Deezer by artist and title. For Various Artists or more than three main
+artists it searches by title alone and flags compilation matches for review. Deezer needs no credentials. Qobuz needs
+`app_id` and `user_auth_token` under `[metadata.qobuz]`. Tidal uses `client_id`, `client_secret` and the configured
+`regions` under `[metadata.tidal]`. It skips unconfigured stores and those in `upload.search.skipped_sources`.
+
+For each store, salmon checks the first five results and links the best matching artist and title. It checks
+Qobuz and Tidal's streaming flags and looks up the top Deezer match to check track availability. A Tidal
+country code shows where it found the release. “Catalog only” means availability is uncertain. Check the
+edition, format, local availability, existing torrents and current request status before uploading.
+
+Store lookups are cached for 24 hours in `request-catalog.json` in salmon's platform cache directory.
+Use `--no-cache` to skip reading and writing that file, for example after changing accounts or location.
+Tracker pages are always fetched afresh. If a store or Tidal region fails, salmon skips further calls to it,
+prints the matches from the remaining sources and exits with status 1 to flag the incomplete scan.
+
 ### Request lossy approval after uploading
 
 Run `salmon report 12345 --tracker RED` or pass a RED or OPS torrent permalink to report your own FLAC upload. RED selects Lossy WEB or Lossy Master from the torrent’s media. OPS uses one approval category.

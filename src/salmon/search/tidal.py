@@ -6,7 +6,7 @@ from itertools import zip_longest
 from salmon import cfg
 from salmon.common import parse_copyright
 from salmon.errors import ScrapeError
-from salmon.search.base import IdentData, SearchMixin, say_part_failed
+from salmon.search.base import SearchMixin, StreamingRelease, say_part_failed
 from salmon.sources import TidalBase
 from salmon.sources.tidal import credentials_configured
 
@@ -16,10 +16,10 @@ SEARCH_INCLUDES = "albums,albums.artists,tracks,tracks.albums,tracks.albums.arti
 
 
 class Searcher(TidalBase, SearchMixin):
-    async def search_releases(self, searchstr, limit):
+    async def search_releases(self, searchstr, limit, *, streamable_only=False, failed_regions: set[str] | None = None):
         """
         Run a search of Tidal albums.
-        Warnings are for stream quality/streambility.
+        A batch search can keep failed regions out of subsequent queries by passing the same set each time.
         """
         if not credentials_configured():
             return "Tidal", {}
@@ -27,12 +27,15 @@ class Searcher(TidalBase, SearchMixin):
         releases, tasks = {}, []
 
         found_ids, identifiers = set(), set()
-        for cc in COUNTRIES:
+        regions = [cc for cc in COUNTRIES if failed_regions is None or cc not in failed_regions]
+        for cc in regions:
             tasks.append(self._search_releases_country(searchstr, cc, limit))
         answered = []
-        for cc, answer in zip(COUNTRIES, await asyncio.gather(*tasks, return_exceptions=True), strict=True):
+        for cc, answer in zip(regions, await asyncio.gather(*tasks, return_exceptions=True), strict=True):
             if isinstance(answer, ScrapeError):
                 say_part_failed(f"Tidal: region {cc}", answer)
+                if failed_regions is not None:
+                    failed_regions.add(cc)
             elif isinstance(answer, BaseException):
                 raise answer
             else:
@@ -44,6 +47,9 @@ class Searcher(TidalBase, SearchMixin):
             for rank_result in rank:
                 if rank_result:
                     cc, rid, result = rank_result
+                    # An unavailable copy must not hide the same album in a later region.
+                    if streamable_only and result[0].streamable is False:
+                        continue
                     if rid not in found_ids and result[1][5:] not in identifiers:
                         found_ids.add(rid)
                         identifiers.add(result[1][5:])
@@ -109,13 +115,15 @@ class Searcher(TidalBase, SearchMixin):
             year = self._parse_year(attributes.get("releaseDate"))
             copyright = parse_copyright((attributes.get("copyright") or {}).get("text"))
             explicit = attributes["explicit"]
+            availability = attributes.get("availability")
+            streamable = "STREAM" in availability if isinstance(availability, list) else None
 
             releases.append(
                 (
                     country_code,
                     rls["id"],
                     (
-                        IdentData(artists, title, year, track_count, "WEB"),
+                        StreamingRelease(artists, title, year, track_count, "WEB", streamable=streamable),
                         self.format_result(
                             artists,
                             title,

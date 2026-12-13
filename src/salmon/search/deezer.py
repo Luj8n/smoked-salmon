@@ -1,6 +1,6 @@
 from salmon.search.base import (
-    IdentData,
     SearchMixin,
+    StreamingRelease,
 )
 from salmon.sources import DeezerBase
 
@@ -12,7 +12,7 @@ class Searcher(DeezerBase, SearchMixin):
         # print(resp)
         for rls in resp["data"]:
             releases[rls["id"]] = (
-                IdentData(rls["artist"]["name"], rls["title"], None, rls["nb_tracks"], "WEB"),
+                StreamingRelease(rls["artist"]["name"], rls["title"], None, rls["nb_tracks"], "WEB"),
                 self.format_result(
                     rls["artist"]["name"],
                     rls["title"],
