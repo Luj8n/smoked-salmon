@@ -1,3 +1,4 @@
+import re
 from typing import TYPE_CHECKING, Any
 from urllib import parse
 
@@ -5,11 +6,23 @@ import asyncclick as click
 import humanfriendly
 
 from salmon import cfg, interaction
-from salmon.common.strings import numeric_id
+from salmon.common.strings import comparable, numeric_id
 from salmon.errors import RequestError
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
+
+
+def _subtitle_fallback(searchstrs: list[str]) -> str | None:
+    """Try one shorter query when the store and requester may have punctuated a subtitle differently."""
+    for query in searchstrs:
+        match = re.fullmatch(r"(.+?)(?::\s+\S.*|\s+\([^()]+\))", query.strip())
+        if match:
+            prefix = match[1].strip()
+            # A single word can be just an artist or a generic title. Keep at least two searchable words.
+            if prefix not in searchstrs and sum(bool(comparable(word)) for word in prefix.split()) >= 2:
+                return prefix
+    return None
 
 
 async def check_requests(gazelle_site: "BaseGazelleApi", searchstrs: list[str]) -> int | None:
@@ -25,8 +38,10 @@ async def check_requests(gazelle_site: "BaseGazelleApi", searchstrs: list[str]) 
     results = []
     if searchstrs:  # A title can give none (#931): nothing is searched then.
         results = await get_request_results(gazelle_site, searchstrs)
+        if not results and (fallback := _subtitle_fallback(searchstrs)):
+            results = await get_request_results(gazelle_site, [fallback])
+            searchstrs = [*searchstrs, fallback]
         print_request_results(gazelle_site, results, " / ".join(searchstrs))
-    # Should add an option to still prompt if there are no results.
     if results or cfg.upload.requests.always_ask_for_request_fill:
         request_id = await _prompt_for_request_id(gazelle_site, results)
         if request_id:

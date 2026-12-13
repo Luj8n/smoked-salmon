@@ -66,6 +66,40 @@ def _request(request_id: int, **fields) -> dict:
     }
 
 
+@pytest.mark.parametrize(
+    ("queries", "match", "extra"),
+    [
+        (["aphelion one: a gathering of slow beats & experimental soundscapes"], "aphelion one", ["aphelion one"]),
+        (["aphelion one (a gathering of slow beats)"], "aphelion one", ["aphelion one"]),
+        (["artist album: part one", "guest album: part one"], None, ["artist album"]),
+        (["artist album: part one"], "artist album: part one", []),
+        (["artist album: part one", "artist album"], None, []),
+        (["album: part one", "artist 12:34", "artist album", "...: part one"], None, []),
+    ],
+)
+def test_request_subtitle_fallback(monkeypatch, capsys, queries, match, extra) -> None:
+    calls = []
+
+    async def api_call(action, params):
+        assert action == "requests"
+        calls.append(params["search"])
+        row = _request(39317, categoryName="Music", title="Aphelion One (A Gathering Of Slow Beats)")
+        return {"results": [row] if params["search"] == match else []}
+
+    async def decline(*args, **kwargs):
+        return "n"
+
+    monkeypatch.setattr(SITE, "api_call", api_call, raising=False)
+    monkeypatch.setattr(request_checker.interaction, "prompt", decline)
+    original = queries.copy()
+    assert anyio.run(request_checker.check_requests, SITE, queries) is None
+    assert queries == original
+    assert calls == original + extra
+    output = capsys.readouterr().out
+    assert " / ".join(calls) in output
+    assert (SITE.request_url(39317) in output) == (match is not None)
+
+
 def test_a_malformed_request_keeps_its_number_on_one_line(capsys) -> None:
     no_title = _request(2)
     del no_title["title"]
