@@ -24,13 +24,13 @@ from salmon.tagger.ai_artists import (
     case_changes,
     guard_artist_changes,
 )
+from salmon.tagger.ai_citations import attribute_store_references, format_ai_review_citations
 from salmon.tagger.ai_genres import guard_genres
 from salmon.tagger.ai_release_type import RELEASE_TYPE_GUIDANCE, guard_release_type, resolve_release_type
 from salmon.tagger.ai_sources import (
     ScrapedMetadata,
     catalog_guidance,
     catalog_identity,
-    diagnostic_url,
     normalize_evidence_url,
 )
 from salmon.tagger.combine import rename_track_artists
@@ -119,7 +119,11 @@ Research:
   If that fails, use another selected store for the same edition. Inspect track credits for guest roles.
   Missing page access or an omitted field is not evidence that metadata is wrong.
 - Use the store records salmon already parsed for this pick, even when the browser cannot load a store.
-  When a change relies on those records, credit salmon's store lookup. Parsed fields can include inferences.
+  Put the integer record_id of every supplied record used in store_references, or [] if none.
+  Attribute these facts explicitly in the summary, e.g. "Salmon's Bandcamp lookup lists ...".
+  This applies even when browsing is disabled. Never copy a supplied link into citations just because
+  it appears in the input. Reserve citations for pages you independently opened in this review.
+  Parsed fields can include inferences.
   Compare track_credits by ISRC or title and disc.track position. When sources disagree, name the track
   and store in the summary. "stated" means a store explicitly supplied the role. "inferred" includes
   roles assigned by salmon, including Tidal's main/guest distinction. A name can still be credited there.
@@ -187,7 +191,7 @@ def _ai_review_schema() -> dict[str, Any]:
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["summary", "metadata", "citations"],
+        "required": ["summary", "metadata", "citations", "store_references"],
         "properties": {
             "summary": {"type": "string"},
             "metadata": {
@@ -197,6 +201,7 @@ def _ai_review_schema() -> dict[str, Any]:
                 "properties": METADATA_SCHEMA_PROPERTIES,
             },
             "citations": {"type": "array", "items": CITATION_SCHEMA},
+            "store_references": {"type": "array", "items": {"type": "integer"}},
         },
     }
 
@@ -227,7 +232,7 @@ def _format_prompt(
         else:
             prompt.append("This URL is an identification hint; it has not been opened in this review.")
     if isinstance(metadata, ScrapedMetadata):
-        records = metadata.store_records
+        records = [dict(record, record_id=i) for i, record in enumerate(metadata.store_records, 1)]
         if not web_available:
             records = [{k: v for k, v in record.items() if k != "catalog_url"} for record in records]
         prompt.extend(
@@ -694,6 +699,7 @@ async def _apply_ai_review_guardrails(
     if label_warning:
         warnings.append(label_warning)
 
+    attribute_store_references(metadata, sanitized_review, opened_page_urls)
     sanitized_review["_opened_page_urls"] = sorted(opened_page_urls)
     sanitized_review["_local_warnings"] = warnings
     sanitized_review["_metadata_filtered"] = sanitized_review.get("metadata") != review.get("metadata")
@@ -1073,39 +1079,6 @@ def _review_summary(review: dict[str, Any], diff_lines: list[str], warnings: lis
     if rationale:
         return f"{accepted}\nAI rationale before checks (may include rejected suggestions): {rationale}"
     return accepted
-
-
-def format_ai_review_citations(review: dict[str, Any]) -> list[str]:
-    citations = review.get("citations", [])
-    if not isinstance(citations, list) or not citations:
-        return ["No citations were returned."]
-
-    opened_page_urls = {
-        normalized_url for url in review.get("_opened_page_urls", []) if (normalized_url := normalize_evidence_url(url))
-    }
-    lines: list[str] = []
-    unmatched = False
-    uncited = opened_page_urls.copy()
-    for citation in citations:
-        if not isinstance(citation, dict):
-            continue
-        title = citation.get("title", "Untitled source")
-        url = citation.get("url", "")
-        if (normalized := normalize_evidence_url(url)) in opened_page_urls:
-            uncited.discard(normalized)
-            supports = citation.get("supports")
-            claims = ", ".join(s for s in supports if isinstance(s, str)) if isinstance(supports, list) else ""
-            support_text = f" ({claims})" if claims else ""
-            lines.append(f"- {title}{support_text} [opened]: {url}")
-        else:
-            unmatched = True
-            lines.append(f"- {title} [no recorded page visit]: {url}")
-    if unmatched and review.get("_web_activity"):
-        lines.insert(0, review["_web_activity"])
-        if uncited:
-            lines.append("Recorded page URLs without a matching citation:")
-            lines.extend(f"- {diagnostic_url(url)}" for url in sorted(uncited))
-    return lines or ["No citations were returned."]
 
 
 def _format_diff_value(value: Any) -> str:

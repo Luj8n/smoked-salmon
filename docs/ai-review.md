@@ -26,6 +26,11 @@ With web search enabled, salmon gives the reviewer full album links supplied by 
 when the store and album ID match the selection. These links come from the existing lookup and stay out
 of the upload. If the selected link is a player or redirect and no full link is available, the reviewer
 searches the store by artist and title and checks the album ID before using a regional listing.
+The reviewer identifies selected store records by number, separately from web citations.
+Salmon labels these references `[Salmon lookup]` using the selected record’s own title and URL.
+An unopened citation matching a selected record shows that a lookup was available and that no
+visit was recorded. Its claims cannot satisfy checks that require an opened page.
+
 A citation marked `[no recorded page visit]` has no matching visit in the provider's log. Opening another
 regional listing or a short link for the same album does not verify the cited URL.
 When a citation is unmatched, the Codex web log reports searches, page actions and distinct page URLs.
