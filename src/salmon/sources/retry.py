@@ -10,6 +10,7 @@ import aiohttp
 import anyio
 import asyncclick as click
 
+from salmon import ssrf
 from salmon.common.urls import parse_retry_after
 from salmon.errors import ScrapeError
 
@@ -56,13 +57,17 @@ def transient(error: ScrapeError) -> bool:
     if isinstance(error, SourceHTTPError):
         return error.status in TRANSIENT_STATUSES and not browser_check(error.payload)
     cause = error.__cause__
-    if isinstance(cause, (aiohttp.ClientSSLError, aiohttp.ClientConnectorCertificateError)):
+    if isinstance(cause, (ssrf.NonPublicAddressError, aiohttp.ClientSSLError, aiohttp.ClientConnectorCertificateError)):
         return False
     return isinstance(cause, (TimeoutError, aiohttp.ClientConnectionError, aiohttp.ClientPayloadError))
 
 
-def say_retry(store: str, delay: float) -> None:
-    click.secho(f"{store}: temporary request problem; retrying in {delay:.0f}s…", fg="yellow")
+def say_retry(store: str, error: ScrapeError, attempt: int, delay: float) -> None:
+    """Identify the next attempt without exposing the request URL or response body."""
+    reason = f"HTTP {error.status}" if isinstance(error, SourceHTTPError) else type(error.__cause__).__name__
+    click.secho(
+        f"{store}: {reason}, retrying in {delay:.1f}s (attempt {attempt}/{len(RETRY_DELAYS) + 1})…", fg="yellow"
+    )
 
 
 def retry_get(operation: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
@@ -79,7 +84,7 @@ def retry_get(operation: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitab
                 delay = retry_delay(attempt, after, waited)
                 if delay is None:
                     raise
-                say_retry(self.store or type(self).__name__, delay)
+                say_retry(self.store or type(self).__name__, error, attempt + 2, delay)
                 await anyio.sleep(delay)
                 waited += delay
         raise AssertionError("unreachable")

@@ -10,15 +10,12 @@ import aiohttp
 import anyio
 import msgspec
 
-from salmon import ssrf
-from salmon.common.urls import parse_retry_after
 from salmon.errors import ScrapeError
 from salmon.release_notification import get_version
 
 from .base import BaseScraper
-from .retry import browser_check, say_retry
+from .retry import TRANSIENT_STATUSES, SourceHTTPError, browser_check, retry_get
 
-MAX_REQUESTS = 2  # One retry, and only for a failure that may pass
 MAX_REDIRECTS = 5  # The Cover Art Archive sends its image list on to archive.org in two
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
@@ -35,8 +32,6 @@ INCLUDES = (
     "artist-rels",
     "recording-level-rels",
 )
-RETRY_WAIT = 2.0  # Seconds before the retry, unless a 429 or 503 names a wait of its own
-MAX_RETRY_AFTER = 5.0  # A server asking for a longer wait is not retried
 
 # MusicBrainz's rule: at most one request a second from each client.
 MIN_INTERVAL = 1.0
@@ -87,22 +82,6 @@ class NotFoundError(ScrapeError):
         super().__init__("MusicBrainz: Not found.")
 
 
-class _Transient(Exception):
-    """A failed attempt worth one retry, `wait` seconds on; None: one not worth waiting for."""
-
-    def __init__(self, error: ScrapeError, wait: float | None) -> None:
-        super().__init__(str(error))
-        self.error = error
-        self.wait = wait
-
-
-def _is_transient(cause: BaseException | None) -> bool:
-    # An SSRF refusal and a TLS failure are connection errors to aiohttp, but asking again is refused again.
-    if isinstance(cause, (ssrf.NonPublicAddressError, aiohttp.ClientSSLError)):
-        return False
-    return isinstance(cause, (TimeoutError, aiohttp.ClientConnectionError))
-
-
 # MusicBrainz stores these where a release has no catalogue number.
 _PLACEHOLDER_CATNOS = frozenset({"none", "[none]", "(none)", "n/a", "[n/a]", "(n/a)"})
 
@@ -117,6 +96,7 @@ def is_placeholder_catno(catno: object) -> bool:
 
 class MusicBrainzBase(BaseScraper):
     store = "MusicBrainz"
+    retry_gets = True
     url = site_url = "https://musicbrainz.org"
     release_format = "/release/{rls_id}"
     regex = re.compile(r"^https?://(?:www\.)?musicbrainz\.org/release/([a-f0-9\-]+)/?(?=$|[?#])")
@@ -134,7 +114,7 @@ class MusicBrainzBase(BaseScraper):
 
         Raises:
             NotFoundError: MusicBrainz has no such release.
-            ScrapeError: If the request failed, again on its one retry where that may help, or did not answer JSON.
+            ScrapeError: If the request failed after bounded retries or did not answer JSON.
         """
         return await self._request_json(
             self.api_url + url, {**(params or {}), "fmt": "json"}, headers=headers, limited=True
@@ -149,33 +129,15 @@ class MusicBrainzBase(BaseScraper):
         """
         return await self._request_json(f"{self.caa_url}/release/{mbid}", {}, limited=False)
 
+    @retry_get
     async def _request_json(
         self, full_url: str, params: dict[str, str], *, headers: dict | None = None, limited: bool
     ) -> dict:
         sent = {**(headers or {}), **_HEADERS}
-        for attempt in range(1, MAX_REQUESTS + 1):
-            try:
-                return await self._attempt(full_url, params, sent, limited=limited)
-            except _Transient as e:
-                if attempt == MAX_REQUESTS or e.wait is None:
-                    raise e.error from e.error.__cause__
-                say_retry(self.store or type(self).__name__, e.wait)
-                await anyio.sleep(e.wait)
-        raise AssertionError("unreachable")
-
-    async def _attempt(self, url: str, params: dict[str, str], headers: dict[str, str], *, limited: bool) -> dict:
-        try:
-            async with self._session() as session:
-                # The retry in _request_json is the only one: aiohttp's own resend of a GET whose connection
-                # dropped would double the requests, and go out past the limiter.
-                session._retry_connection = False
-                body = await self._follow(session, url, params, headers, limited=limited)
-        except _Transient:
-            raise
-        except ScrapeError as e:
-            if _is_transient(e.__cause__):
-                raise _Transient(e, RETRY_WAIT) from e
-            raise
+        async with self._session() as session:
+            # Only retry_get may resend a GET. An automatic resend by aiohttp would bypass the limiter.
+            session._retry_connection = False
+            body = await self._follow(session, full_url, params, sent, limited=limited)
         try:
             data = msgspec.json.decode(body)
         except msgspec.DecodeError as e:
@@ -214,19 +176,15 @@ class MusicBrainzBase(BaseScraper):
         self.record_answer(resp.status)
         if resp.status == 404:
             raise NotFoundError()
-        if resp.status in {403, 429, 503}:
+        if resp.status == 200:
+            return
+        if resp.status == 403 or resp.status in TRANSIENT_STATUSES:
             body = (await resp.content.read(16384)).decode("utf-8", errors="replace")
             if browser_check(body):
                 raise ScrapeError(f"{self.store}: Browser verification page (HTTP {resp.status}).")
-        if resp.status in {429, 503}:
-            retry_after = parse_retry_after(resp.headers.get("Retry-After"))
-            wait = RETRY_WAIT if retry_after is None else retry_after
-            raise _Transient(
-                ScrapeError(f"{self.store}: Request failed (HTTP {resp.status})."),
-                wait if wait <= MAX_RETRY_AFTER else None,
-            )
-        if resp.status != 200:
-            raise ScrapeError(f"{self.store}: Request failed (HTTP {resp.status}).")
+        raise SourceHTTPError(
+            f"{self.store}: Request failed (HTTP {resp.status}).", resp.status, resp.headers.get("Retry-After")
+        )
 
     async def fetch_data(
         self,

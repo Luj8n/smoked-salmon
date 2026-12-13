@@ -12,13 +12,13 @@ from typing import Any
 import anyio
 import pytest
 from aiohttp import web
+from helpers.musicbrainz import no_retry_wait
 from helpers.ssrf import LOOPBACK, FakeStore
 
 from salmon import ssrf
 from salmon.errors import ScrapeError
 from salmon.sources import apple_music as apple_music_sources
 from salmon.sources import beatport as beatport_sources
-from salmon.sources import musicbrainz as musicbrainz_sources
 from salmon.sources.base import Answer
 from salmon.tagger.sources import apple_music, bandcamp, beatport, deezer, discogs, musicbrainz, qobuz, tidal
 from salmon.tagger.sources.base import scrape_error_with_context
@@ -291,7 +291,7 @@ def _point_beatport(monkeypatch: pytest.MonkeyPatch, base: str) -> Pointed:
 
 def _point_musicbrainz(monkeypatch: pytest.MonkeyPatch, base: str) -> Pointed:
     monkeypatch.setattr(musicbrainz.Scraper, "api_url", base)
-    monkeypatch.setattr(musicbrainz_sources, "RETRY_WAIT", 0)
+    no_retry_wait(monkeypatch)
     return musicbrainz.Scraper(), "https://musicbrainz.org/release/0a1b2c3d-0000-4000-8000-000000000001", None
 
 
@@ -365,7 +365,7 @@ def _scrape_answered_then_dropped(monkeypatch: pytest.MonkeyPatch, name: str) ->
 @pytest.mark.parametrize("name", list(STORES))
 def test_a_request_dropped_after_an_answer_never_shows_that_answers_status(monkeypatch, name: str) -> None:
     # Deezer: its API answers, its internal page drops. Beatport: the token refresh answers, the scraper's page drops.
-    # MusicBrainz: a 503, then its retry drops. Apple Music, Tidal: the album answers, its next track page drops.
+    # MusicBrainz: a 503, then its retries drop. Apple Music, Tidal: the album answers, its next track page drops.
     message, requests = _scrape_answered_then_dropped(monkeypatch, name)
 
     assert len(requests) >= (2 if STORES[name][1] else 1)

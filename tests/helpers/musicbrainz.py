@@ -11,9 +11,16 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
+from salmon.sources import retry
 from salmon.sources.musicbrainz import MusicBrainzBase
 
 RECORDINGS = Path(__file__).parent.parent / "fixtures" / "stores" / "musicbrainz"
+
+
+def no_retry_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the request bound but skip backoff in tests that exercise other behaviour."""
+    monkeypatch.setattr(retry, "RETRY_DELAYS", (0.0, 0.0))
+    monkeypatch.setattr(retry, "uniform", lambda _low, _high: 0.0)
 
 
 def slug(query: str) -> str:

@@ -10,7 +10,7 @@ from typing import Any
 
 import anyio
 import pytest
-from helpers.musicbrainz import RECORDINGS, FakeMusicBrainz, serving_musicbrainz
+from helpers.musicbrainz import RECORDINGS, FakeMusicBrainz, no_retry_wait, serving_musicbrainz
 
 from salmon.sources import musicbrainz
 from salmon.tagger.sources.musicbrainz import Scraper
@@ -26,11 +26,6 @@ NO_CAA_ANSWER = "09652847-76db-4f26-b22c-8f74192eb219"
 def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeMusicBrainz]:
     with serving_musicbrainz(monkeypatch) as fake:
         yield fake
-
-
-@pytest.fixture(autouse=True)
-def _no_retry_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(musicbrainz, "RETRY_WAIT", 0)
 
 
 def _release(mbid: str) -> dict[str, Any]:
@@ -89,17 +84,18 @@ def test_a_404_from_the_cover_art_archive_is_no_cover(server: FakeMusicBrainz, c
 
 
 def test_a_failed_cover_art_archive_request_is_no_cover_and_says_so(
-    server: FakeMusicBrainz, capsys: pytest.CaptureFixture
+    server: FakeMusicBrainz, capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A Cover Art Archive that fails costs the cover, not the release.
-    server.status = [503, 503]
+    no_retry_wait(monkeypatch)
+    server.status = [503] * 3
 
     cover = _cover(_release(KIND_OF_BLUE))
     out = capsys.readouterr().out
 
     assert cover is None
     assert "Cover Art Archive request failed: no cover." in out
-    assert len(server.requests) == 2
+    assert len(server.requests) == 3
 
 
 def test_a_cover_art_archive_answer_that_is_not_json_is_no_cover_and_says_so(

@@ -20,6 +20,7 @@ import pytest
 from aiohttp import web
 from aiohttp_socks import ProxyConnector
 from helpers.fake_proxy import FakeProxy
+from helpers.musicbrainz import no_retry_wait
 
 import salmon.images as images
 import salmon.search
@@ -37,7 +38,6 @@ from salmon.sources import (
     DiscogsBase,
     QobuzBase,
     TidalBase,
-    musicbrainz,
 )
 from salmon.sources.base import BaseScraper
 from salmon.sources.beatport import TokenStorage
@@ -123,8 +123,7 @@ def test_a_store_request_goes_through_its_services_proxy(
     monkeypatch: pytest.MonkeyPatch, service: str, call: Callable[[], Awaitable[Any]], site: str
 ) -> None:
     _set_credentials(monkeypatch)
-    # MusicBrainz retries a refused connection once: without its wait.
-    monkeypatch.setattr(musicbrainz, "RETRY_WAIT", 0)
+    no_retry_wait(monkeypatch)
     proxy = FakeProxy("socks5", refuse=True)
 
     async def main() -> None:
