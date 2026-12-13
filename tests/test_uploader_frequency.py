@@ -335,3 +335,13 @@ def test_a_long_track_is_decoded_only_up_to_the_sample_cap(tmp_path, monkeypatch
     samples, rate = fq.decode_mono(str(tmp_path / "long.flac"))
     assert rate == RATE
     assert len(samples) == RATE
+
+
+def test_srt_wall_within_one_fft_bin_of_the_encoder_range_needs_review():
+    result = _result("SRT.flac", reach=20150, cutoff=20298, floor_hz=20601.89, drop=44.6, slope=73)
+    level, lines = fq.assess([result])
+    assert level == "look" and "20.3 kHz" in lines[0]
+    assert "borderline" in lines[0] and "320 kbps" not in lines[0]
+    assert fq.classify(msgspec.structs.replace(result, drop_db=8)) == "clean"
+    assert fq.classify(msgspec.structs.replace(result, floor_hz=20610)) == "clean"
+    assert fq.classify(msgspec.structs.replace(result, digital_floor=True, gating=0.1)) == "look"

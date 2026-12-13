@@ -409,14 +409,24 @@ def _finite(value: float) -> float:
     return value if math.isfinite(value) else 0.0
 
 
-def has_lossy_wall(result: SpectrumResult) -> bool:
-    """A steep, deep step that ends inside the band where encoders cut."""
+def _steep_wall(result: SpectrumResult) -> bool:
     return (
         result.cutoff_hz > 0
-        and _LOSSY_WALL_HZ[0] <= result.floor_hz <= _LOSSY_WALL_HZ[1]
         and result.drop_db >= _WALL_MIN_DEPTH_DB
         and result.slope_db_per_khz >= _WALL_MIN_SLOPE_DB_PER_KHZ
     )
+
+
+def has_lossy_wall(result: SpectrumResult) -> bool:
+    """A steep, deep step that ends inside the band where encoders cut."""
+    return _steep_wall(result) and _LOSSY_WALL_HZ[0] <= result.floor_hz <= _LOSSY_WALL_HZ[1]
+
+
+def _borderline_wall(result: SpectrumResult) -> bool:
+    """One FFT bin beyond either edge merits inspection, without counting as an encoder mark."""
+    low, high = _LOSSY_WALL_HZ
+    width = result.sample_rate / FFT_SIZE
+    return _steep_wall(result) and (low - width <= result.floor_hz < low or high < result.floor_hz <= high + width)
 
 
 def classify(result: SpectrumResult) -> str:
@@ -429,7 +439,7 @@ def classify(result: SpectrumResult) -> str:
     if (wall and gated) or strong:
         return "lossy"
     look = result.digital_floor and result.gating >= _GATED_LOOK and result.gating_abrupt >= _GATED_LOOK_ABRUPT
-    if wall or look:
+    if wall or look or _borderline_wall(result):
         return "look"
     return "clean"
 
@@ -461,6 +471,11 @@ def describe(result: SpectrumResult) -> str:
             f"A lossy encoder running short of bits does this."
         )
     if verdict == "look":
+        if _borderline_wall(result):
+            return (
+                f"{result.file}: borderline cutoff at {khz}{hires}. The roll-off ends within one FFT bin of the "
+                "encoder range. Inspect the zoom before deciding."
+            )
         if has_lossy_wall(result):
             return (
                 f"{result.file}: brick-wall at {khz}{hires} ({result.drop_db:.0f} dB down over "
@@ -525,6 +540,11 @@ def summarize(results: list[SpectrumResult]) -> tuple[str, list[str]]:
             *unread,
         ]
     if look:
+        if any(_borderline_wall(r) for r in look):
+            return "look", [
+                "A cutoff is close to the detection threshold. Check the spectrogram and the zoom before deciding.",
+                *unread,
+            ]
         return "look", [
             f"{len(look)} of {len(measured)} tracks show one of the two marks, not both. "
             "Read the spectrogram and the zoom before deciding.",
