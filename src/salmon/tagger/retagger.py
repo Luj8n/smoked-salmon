@@ -40,6 +40,7 @@ from salmon.tagger.pairing import BY_ISRC_OR_TITLE, norm_title, pair_by_content
 from salmon.tagger.playlists import rewrite_playlists
 from salmon.tagger.renames import RenameStopped, plan_renames, rename_all
 from salmon.tagger.sources.base import featuring_clause
+from salmon.tagger.tag_date import tag_date
 from salmon.tagger.tagfile import TagFile
 
 
@@ -144,7 +145,7 @@ def collect_album_data(metadata):
             "album": title,
             "genre": sorted(metadata["genres"]),
             "releasetype": metadata.get("rls_type"),
-            "date": metadata["group_year"],
+            "date": tag_date(metadata) if cfg.upload.formatting.preserve_full_release_date else metadata["group_year"],
             "label": metadata["label"],
             "catno": metadata["catno"],
             "albumartist": _generate_album_artist(metadata["artists"]),

@@ -22,9 +22,12 @@ class ScrapedMetadata(dict[str, Any]):
     The records live outside the dictionary keys so neither tags nor serialized release metadata include them.
     """
 
-    def __init__(self, metadata: dict[str, Any], store_records: list[dict[str, Any]]) -> None:
+    def __init__(
+        self, metadata: dict[str, Any], store_records: list[dict[str, Any]], source_url: str | None = None
+    ) -> None:
         super().__init__(metadata)
         self.store_records = store_records
+        self.source_url = source_url
 
 
 def _track_rows(store, tracks, budget):

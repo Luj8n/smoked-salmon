@@ -157,11 +157,18 @@ def _combine_scraped(
 ) -> dict[str, Any]:
     """The scraped metadatas, combined over the tags' own and cleaned."""
     picks = [(source, release) for source, release in zip(sources, metadatas, strict=False) if release]
-    records = store_records(picks) if cfg.upload.ai_review.enabled else []
+    records = []
+    if cfg.upload.ai_review.enabled:
+        records = store_records(picks)
+    elif cfg.upload.formatting.preserve_full_release_date:
+        # Keep only what the tag writer needs to detect conflicting dates.
+        records = [
+            {"store": source, "url": release.get("url"), "date": release.get("date")} for source, release in picks
+        ]
     meta = combine_metadatas(*picks, base=rls_data, source_url=source_url)
     meta = clean_metadata(meta)
     rebuild_artists(meta, (store for _, store in picks))
-    return ScrapedMetadata(meta, records) if records else meta
+    return ScrapedMetadata(meta, records, source_url) if records else meta
 
 
 def _deezer_album_ids(urls: list[str]) -> set[str]:

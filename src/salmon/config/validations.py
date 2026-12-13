@@ -391,6 +391,7 @@ class UploadFormatting(BaseStruct):
     strip_useless_versions: bool = True
     strip_ep_from_title: bool = True
     add_edition_title_to_album_tag: bool = True
+    preserve_full_release_date: bool = False
     review_as_comment_tag: bool = True
     fullwidth_replacements: bool = False
     colon_as_dash: bool = True

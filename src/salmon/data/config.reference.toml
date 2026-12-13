@@ -348,6 +348,10 @@
 # inside a title ("The EP Sessions") is kept either way.
 # strip_ep_from_title = true
 # add_edition_title_to_album_tag = true
+# Write YYYY-MM-DD to the audio DATE tag when a full store date agrees with both years.
+# Keep the original year for a later edition, an unknown day or conflicting days in that year.
+# Ignore another year's listing only if the starred source and another store agree on the full date.
+# preserve_full_release_date = false
 # review_as_comment_tag = true
 # fullwidth_replacements = false
 # A subtitle colon (a colon followed by a space) becomes " - " in folder and file names; false keeps
