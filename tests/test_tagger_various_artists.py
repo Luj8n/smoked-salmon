@@ -23,7 +23,9 @@ def _combined(*tracks: list[tuple[str, str]]) -> dict[str, Any]:
     return _combine_scraped(["Qobuz"], [scraped], deepcopy(scraped), None)
 
 
-@pytest.mark.parametrize("various", ["Various Artists", "Various", "VARIOUS", " various artists "])
+@pytest.mark.parametrize(
+    "various", ["Various Artists", "Various", "VARIOUS", " various artists ", "Various Artists - Clan Analogue"]
+)
 def test_a_various_credit_is_dropped_from_the_tracks_and_the_release(various) -> None:
     metadata = _combined([("Dree Low", "main"), (various, "guest")])
 
@@ -78,3 +80,12 @@ def test_a_various_remixer_is_not_put_in_the_title(remixers, title) -> None:
 
     append_remixers_to_track_titles(tracks)
     assert tracks["1"]["1"]["title"] == title
+
+
+def test_tidal_compilation_byline_keeps_each_performer_as_main():
+    from salmon.tagger.sources.tidal import Scraper
+
+    artists, _ = Scraper().parse_artists(
+        [{"name": "Eidolon"}], "Tooronaga", None, [{"name": "Various Artists - Clan Analogue"}]
+    )
+    assert artists == [("Eidolon", "main")]

@@ -224,8 +224,8 @@ def reaches_various_threshold(names) -> bool:
 
 
 def names_no_artist(name: str) -> bool:
-    """Whether a credit is "Various Artists" or "Various", by its whole name in any case: it names no artist."""
-    return name.strip().casefold() in {"various artists", "various"}
+    """Compilation bylines, including a label after a spaced dash, but not names like Various Artists Collective."""
+    return bool(re.fullmatch(r"various(?:\s+artists(?:\s+[-–—]\s+.+)?)?", name.strip(), re.IGNORECASE))
 
 
 def guests_from_title(title: str) -> list[str]:

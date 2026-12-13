@@ -595,9 +595,7 @@ def fix_hardcore_genre(metadata):
 
 
 def remove_various_artists(metadata):
-    """Drop a "Various Artists" or "Various" credit, which names no artist, from the release's artists and each
-    track's. Matched on the whole name, in any case. A track left with no artist goes to the review, which asks
-    for one."""
+    """Drop collective bylines from the release and its tracks. Review asks for any missing track artist."""
 
     def named(artists):
         return [(a, i) for a, i in artists if not names_no_artist(a)]

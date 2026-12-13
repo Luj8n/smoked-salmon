@@ -275,12 +275,13 @@ def test_the_album_s_artist_on_a_track_that_names_no_one_is_stated() -> None:
     assert guessed(data) == [[]]
 
 
-def test_a_compilations_track_leads_are_assumed_instead_of_crediting_various_artists() -> None:
+@pytest.mark.parametrize("byline", ["Various Artists", "Various Artists - Clan Analogue"])
+def test_a_compilations_track_leads_are_assumed_instead_of_crediting_various_artists(byline) -> None:
     data = album(
         track("Bob, MainArtist"),
         track("Bob, MainArtist - Carol, FeaturedArtist"),
-        artist="Various Artists",
-        artists=mains("Various Artists"),
+        artist=byline,
+        artists=mains(byline),
     )
 
     got = parsed(data)

@@ -4,6 +4,7 @@ from collections import defaultdict
 from html import unescape
 
 from salmon.common import RE_FEAT, parse_copyright, re_split
+from salmon.common.strings import names_no_artist
 from salmon.sources import TidalBase
 from salmon.tagger.sources.base import MetadataMixin, add_track, label_names_a_main_artist
 
@@ -118,7 +119,7 @@ class Scraper(TidalBase, MetadataMixin):
             return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c)).lower()
 
         album_artist_names = {norm(a["name"]) for a in album_artists}
-        compilation = "various artists" in album_artist_names
+        compilation = any(names_no_artist(name) for name in album_artist_names)
 
         # Remixer names from a title "(X Remix)" clause and a version like "X Remix".
         remixers: set[str] = set()
