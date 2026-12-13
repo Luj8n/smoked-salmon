@@ -21,7 +21,7 @@ from salmon.uploader.conversion_choice import (
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import resolve_cover_url
 from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
-from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
+from salmon.uploader.held_edition import confirm_conversion_source, edition_in_group, edition_of_source, in_edition_of
 from salmon.uploader.missing_formats import EditionHoldings, edition_holdings, holdings_for_turn
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.seedbox import UploadManager
@@ -135,7 +135,19 @@ async def _only_missing(
     site = gazelle_site.site_string
     # Several held sources are asked about first: what else the edition holds is read in the one picked.
     sources = edition_holdings(group, release.metadata, {}).source.torrents
+    if sources and run.request_id is not None:
+        click.secho(
+            f"Cannot fill --request {run.request_id} with only conversions of a held FLAC: skipping {site}.",
+            fg="red",
+            bold=True,
+        )
+        run.failed_trackers.append(site)
+        return Turn.SKIPPED
     held_source = sources[0] if len(sources) == 1 else None
+    if held_source is not None and not await confirm_conversion_source(held_source, group, release.metadata):
+        click.secho(f"Unconfirmed source FLAC: skipping {site}.", fg="red", bold=True)
+        run.failed_trackers.append(site)
+        return Turn.SKIPPED
     if len(sources) > 1 and (held_source := await choose_source_flac(group, release.metadata)) is None:
         click.secho(f"\nNot picking a held FLAC: skipping {site}.", fg="red", bold=True)
         run.failed_trackers.append(site)
@@ -361,7 +373,7 @@ async def upload_to_tracker(
                     run.spectral_urls,
                     run.spectral_ids,
                     run.lossy_comment,
-                    run.request_id,
+                    None,  # Only the source upload can fill a request.
                     release.source_url,
                     run.seedbox_uploader,
                     release.source,

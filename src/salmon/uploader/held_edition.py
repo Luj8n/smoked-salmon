@@ -8,7 +8,7 @@ import asyncclick as click
 from salmon import interaction
 from salmon.common.strings import comparable
 from salmon.errors import RequestError
-from salmon.uploader.dupe_checker import remaster_text
+from salmon.uploader.dupe_checker import describe_torrent, filed_edition, remaster_text
 from salmon.uploader.upload import generate_catno
 
 if TYPE_CHECKING:
@@ -70,6 +70,21 @@ def matches_for_conversion(
     if label and other_label and label != other_label:
         return False
     return not catno or not other_catno or _catno_key(catno) == _catno_key(other_catno)
+
+
+async def confirm_conversion_source(torrent: dict, group: dict, metadata: dict) -> bool:
+    """A possible dupe needs stronger evidence before we name it as the source of our files."""
+    ours = _ours(metadata)
+    held = filed_edition(torrent, group)
+    year, title, label, catno = (comparable(ours[key]) for key in _FIELDS)
+    reviewed = (year, title, label, catno)
+    if held[0] and matches_for_conversion(held, reviewed, web=metadata.get("source") == "WEB"):
+        return True
+    click.secho(f"Cannot verify that the held FLAC matches the reviewed edition ({_line(ours)}).", fg="yellow")
+    click.echo(f"Held torrent {torrent['id']}: {describe_torrent(torrent, group.get('group') or {})}")
+    if await interaction.assume_defaults():
+        return False
+    return await interaction.confirm(f"Are your files from the same edition as torrent {torrent['id']}?", default=False)
 
 
 def names_ours(held: dict[str, str], ours: dict[str, str]) -> bool:

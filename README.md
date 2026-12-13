@@ -343,6 +343,11 @@ write it in different conventions); if there are several, salmon asks which one 
 stops). Formats the edition already has are flagged as a dupe risk and left out unless you pick them
 by number.
 
+When you choose **upload only the missing formats** and the tracker already has the FLAC, salmon skips
+that tracker if you passed `--request`. Only the source upload can fill a request. If the held FLAC's
+edition is uncertain, salmon asks you to confirm it before making conversions. With `-yyy` it skips
+that tracker instead.
+
 After a FLAC upload, salmon offers its conversions: a 24-bit or 16-bit downconversion, MP3 320 and MP3 V0. To
 choose which are selected by default, and made with `-yyy`, name them in the config (`conversions` under
 `[upload]`; `[]` makes none and asks nothing). To make some for one run, without being asked:

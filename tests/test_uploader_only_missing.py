@@ -94,6 +94,33 @@ def test_a_tracker_holding_the_source_gets_only_the_missing_conversions(monkeypa
     assert "transcoding from" in output and "torrentid=11" in output
 
 
+def test_request_for_a_held_flac_never_reaches_conversions_or_another_tracker(monkeypatch, tmp_path):
+    run = _up(
+        monkeypatch,
+        tmp_path,
+        TwoSites({"RED": [WEB_FLAC]}),
+        args=("--request", "4242"),
+        trackers=("RED", "OPS"),
+        input="1\n\n1\n\n" + "\n" * 10,
+    )
+    assert run.result.exit_code == 0, run.result.output
+    assert _uploads(run.tracker, "RED") == []
+    assert _uploads(run.tracker, "OPS") == FULL
+    assert all(not dict(sent.fields).get("requestid") for sent in run.tracker.sent)
+    assert "--request" in run.result.output
+
+
+def test_only_missing_does_not_automatically_transcode_a_different_edition(monkeypatch, tmp_path):
+    other = dict(
+        WEB_FLAC, remasterTitle="Deluxe Edition", remasterRecordLabel="Other Imprint", remasterCatalogueNumber="CAT999"
+    )
+    run = _two_trackers(monkeypatch, tmp_path, {"RED": [other]})
+    assert run.result.exit_code == 0, run.result.output
+    assert _uploads(run.tracker, "RED") == []
+    assert _uploads(run.tracker, "OPS") == FULL
+    assert "Deluxe Edition" in run.result.output and "skipping RED" in run.result.output
+
+
 def test_a_later_tracker_holding_the_source_gets_only_the_missing_conversions(monkeypatch, tmp_path) -> None:
     run = _two_trackers(monkeypatch, tmp_path, {"OPS": [WEB_FLAC]})
 

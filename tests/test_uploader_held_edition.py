@@ -17,7 +17,13 @@ from test_uploader_reviewed_edition import GroupTracker, _group_fetches_before_t
 
 from salmon import cfg
 from salmon.errors import RequestFailedError
-from salmon.uploader.held_edition import edition_in_group, edition_of_source, held_editions, in_edition_of
+from salmon.uploader.held_edition import (
+    confirm_conversion_source,
+    edition_in_group,
+    edition_of_source,
+    held_editions,
+    in_edition_of,
+)
 from salmon.uploader.upload import generate_catno
 
 # R3HAB "Running On Empty" as Qobuz gives it: the label bare, and the UPC as an EAN-13.
@@ -245,6 +251,20 @@ def test_a_failed_fetch_sends_ours_and_says_so(monkeypatch, capsys) -> None:
         "Could not read the editions of group 555 on RED (down): sending ours (2025 / SNK / 0199538185515). "
         "Check the upload is not filed as a second edition."
     ) in output
+
+
+@pytest.mark.parametrize("torrent", [_held(), _held(label=""), _held(catno="")])
+def test_compatible_web_sources_need_no_confirmation(monkeypatch, torrent):
+    _answer(monkeypatch, None)
+    assert anyio.run(confirm_conversion_source, torrent, {}, dict(OURS, source="WEB"))
+
+
+@pytest.mark.parametrize("torrent", [_held(title="Deluxe"), _held(label="Other"), _held(catno="CAT2"), _held(year=0)])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_uncertain_conversion_source_requires_explicit_agreement(monkeypatch, torrent, accepted):
+    asked = _answer(monkeypatch, accepted)
+    assert anyio.run(confirm_conversion_source, torrent, {}, dict(OURS, source="WEB")) is accepted
+    assert asked == [("Are your files from the same edition as torrent 1?", False)]
 
 
 def test_transcodes_keep_our_edition_beside_a_flac_of_another_year(monkeypatch, capsys) -> None:
