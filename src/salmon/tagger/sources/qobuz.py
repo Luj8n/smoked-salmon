@@ -326,6 +326,9 @@ class Scraper(QobuzBase, MetadataMixin):
     def parse_catalog_url(self, soup) -> str | None:
         return soup.get("url")
 
+    def parse_album_mains(self, soup) -> list[str]:
+        return _album_mains(soup)
+
     def parse_release_title(self, soup):
         """Parse the release title from the API response."""
         return RE_FEAT.sub("", soup["title"])

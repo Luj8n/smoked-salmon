@@ -17,6 +17,9 @@ RECORD_TYPES = {
 class Scraper(TidalBase, MetadataMixin):
     regex = re.compile(r"^https?://.*(?:tidal|wimpmusic)\.com.*\/(album)\/([0-9]+)")
 
+    def parse_album_mains(self, soup) -> list[str]:
+        return [unescape(a["name"].strip()) for a in soup.get("artists") or [] if a.get("name")]
+
     def parse_release_title(self, soup):
         return RE_FEAT.sub("", soup["title"])
 

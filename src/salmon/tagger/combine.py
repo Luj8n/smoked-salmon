@@ -19,12 +19,12 @@ from salmon.tagger.pairing import pair_by_content
 from salmon.tagger.sources import METASOURCES, without_merge_only_keys
 from salmon.tagger.sources.base import (
     artist_spellings,
-    artists_from_tracks,
     construct_replacement_list,
     determine_label_type,
     featuring_clause,
     fix_artists_list,
     folded_title,
+    rebuild_artists,
     standardize_genres,
     title_with_version,
 )
@@ -179,8 +179,8 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
     without_merge_only_keys(base)
     _print_joined(joined)
     _print_disputes(decisions)
-    base["artists"], base["tracks"] = artists_from_tracks(base["tracks"])
     base["genres"] = standardize_genres(_correct_genres(base["genres"]))
+    rebuild_artists(base, (store for _, store in metadatas))
     base["label"] = determine_label_type(base["label"], base["artists"])
     return base
 
@@ -944,7 +944,7 @@ def decide_alone(metadata, source):
     _, joined = _decide_credits(metadata["tracks"], {}, source)
     _print_joined(joined)
     clean_metadata(metadata)
-    metadata["artists"], metadata["tracks"] = artists_from_tracks(metadata["tracks"])
+    rebuild_artists(metadata, [metadata])
 
 
 def _print_joined(joined):

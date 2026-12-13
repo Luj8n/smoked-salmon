@@ -20,7 +20,7 @@ from salmon.sources.deezer import DeezerBase, album_upc
 from salmon.tagger.ai_sources import ScrapedMetadata, store_record
 from salmon.tagger.combine import combine_metadatas
 from salmon.tagger.sources import METASOURCES, without_tracking
-from salmon.tagger.sources.base import artists_from_tracks, is_classical_release, standardize_genres
+from salmon.tagger.sources.base import is_classical_release, rebuild_artists, standardize_genres
 from salmon.tagger.tag_urls import tag_urls
 
 
@@ -159,7 +159,7 @@ def _combine_scraped(
     records = [store_record(source, release) for source, release in picks] if cfg.upload.ai_review.enabled else []
     meta = combine_metadatas(*picks, base=rls_data, source_url=source_url)
     meta = clean_metadata(meta)
-    meta["artists"], meta["tracks"] = artists_from_tracks(meta["tracks"])
+    rebuild_artists(meta, (store for _, store in picks))
     return ScrapedMetadata(meta, records) if records else meta
 
 

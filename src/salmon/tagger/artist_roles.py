@@ -9,14 +9,15 @@ from salmon.tagger.sources import METASOURCES
 
 
 def prefer_store_roles(claims: Sequence[Claim], kept: Collection[Credit]) -> list[Claim]:
-    """The first store to name a file artist can identify them as guest, remixer, composer or conductor.
+    """The first store stating a role for a file artist can identify them as guest, remixer, composer or conductor.
 
     Keep additional credits, explicit guests, unlisted artists and artists remixing their own work.
     A guess from a store that distinguishes guesses from credits cannot displace the file's main.
     """
     roles: dict[str, set[Role]] = {}
     first: dict[str, Source] = {}
-    for claim in claims:
+    # Tidal infers guest from the album byline. Never let that hide a stated track co-lead.
+    for claim in sorted(claims, key=lambda credit: credit.assumed):
         if claim.source == "files" or claim.role not in {"main", "guest", "composer", "conductor", "remixer"}:
             continue
         if claim.assumed and METASOURCES[claim.source].Scraper.states_credits:

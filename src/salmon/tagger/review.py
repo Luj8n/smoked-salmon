@@ -11,6 +11,7 @@ from salmon.common import normalize_accents
 from salmon.common.strings import optional_text
 from salmon.constants import RELEASE_TYPES
 from salmon.errors import InvalidMetadataError, PickOtherResults
+from salmon.tagger.album_credits import album_credits
 from salmon.tagger.metadata import _print_metadata
 from salmon.tagger.sources.base import artists_from_tracks, standardize_genres
 from salmon.tagger.tags import is_classical_genre
@@ -625,12 +626,28 @@ async def _edit_tracks(metadata):
             )
             continue
         # Nothing is applied before all of the text is valid, so an error leaves the metadata as it was.
+        byline = _separate_album_byline(metadata)
         for discnum, tracknum, title, artists in edits:
             metadata["tracks"][discnum][tracknum]["title"] = title
             metadata["tracks"][discnum][tracknum]["artists"] = artists
         artists, metadata["tracks"] = artists_from_tracks(metadata["tracks"])
+        if byline:
+            artists, _ = album_credits(artists, metadata["tracks"], [byline])
         metadata["artists"] = _in_release_order(artists, metadata["artists"])
         return
+
+
+def _separate_album_byline(metadata):
+    """Preserve an existing album byline across track edits while it still fits the edited credits."""
+    mains = [name for name, role in metadata["artists"] if role == "main"]
+    if len(mains) != 1 or metadata.get("rls_type") != "Album":
+        return []
+    guests = {name for name, role in metadata["artists"] if role == "guest"}
+    for disc in metadata["tracks"].values():
+        for track in disc.values():
+            if any(name in guests and role == "main" for name, role in track["artists"]):
+                return mains
+    return []
 
 
 def _in_release_order(artists, release):

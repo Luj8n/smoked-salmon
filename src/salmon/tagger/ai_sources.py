@@ -6,8 +6,8 @@ from copy import deepcopy
 from typing import Any
 
 from salmon.sources import AppleMusicBase, QobuzBase
+from salmon.tagger.album_credits import CatalogRelease
 from salmon.tagger.sources import without_tracking
-from salmon.tagger.sources.base import CatalogRelease
 from salmon.tagger.sources.qobuz import PUBLIC_PAGE
 
 
@@ -43,6 +43,8 @@ def store_record(store: str, release: dict[str, Any]) -> dict[str, Any]:
         **{key: deepcopy(release[key]) for key in fields if release.get(key) is not None},
         "track_count": sum(len(disc) for disc in release["tracks"].values()),
     }
+    if isinstance(release, CatalogRelease) and release.album_mains:
+        record["album_mains"] = list(release.album_mains)
     if isinstance(release, CatalogRelease) and isinstance(release.catalog_url, str):
         page = without_tracking(release.catalog_url)
         identity = catalog_identity(record.get("url"))

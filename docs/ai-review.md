@@ -10,6 +10,12 @@ The reviewer receives the original album tags and a separate album-level record 
 including its track count and the credits and identifiers salmon parsed. It can use these records when
 a public page is inaccessible.
 
+Salmon checks the album byline separately from the track credits, even with AI review off.
+On a non-classical album, if the available store bylines agree on one artist and only that artist
+leads every track, rotating co-leads appear once as guests on the album. They keep their individual
+track roles. This also keeps a large number of collaborators from triggering the compilation heuristic.
+Joint, conflicting and various-artist bylines keep the usual track-based credits.
+
 With web search enabled, salmon gives the reviewer full album links supplied by Qobuz and Apple Music
 when the store and album ID match the selection. These links come from the existing lookup and stay out
 of the upload. If the selected link is a player or redirect and no full link is available, the reviewer

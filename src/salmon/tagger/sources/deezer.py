@@ -21,6 +21,15 @@ RECORD_TYPES = {
 class Scraper(DeezerBase, MetadataMixin):
     states_credits = True
 
+    def parse_album_mains(self, soup) -> list[str]:
+        mains = [
+            unescape(a["name"].strip())
+            for a in soup.get("contributors") or []
+            if a.get("role") == "Main" and a.get("name")
+        ]
+        artist = (soup.get("artist") or {}).get("name")
+        return mains or ([unescape(artist.strip())] if artist else [])
+
     def parse_release_title(self, soup):
         return RE_FEAT.sub("", soup["title"])
 

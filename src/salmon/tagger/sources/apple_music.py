@@ -18,6 +18,10 @@ class Scraper(AppleMusicBase, MetadataMixin):
     def parse_catalog_url(self, soup) -> str | None:
         return (soup.get("album") or {}).get("url")
 
+    def parse_album_mains(self, soup) -> list[str]:
+        name = (soup["album"].get("artistName") or "").strip()
+        return [name] if name else []
+
     def parse_release_title(self, soup):
         """Parse release title from amp-api album attributes."""
         try:

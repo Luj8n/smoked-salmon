@@ -19,6 +19,7 @@ from salmon.common.strings import (
 )
 from salmon.errors import GenreNotInWhitelist, ScrapeError
 from salmon.sources.base import Answer
+from salmon.tagger.album_credits import CatalogRelease, album_credits
 from salmon.tagger.tags import is_classical_genre
 
 
@@ -42,14 +43,6 @@ def scrape_error_with_context(scraper: Any, url: str, error: ScrapeError) -> Scr
     if answer and reason == f"HTTP {answer.status}.":
         return ScrapeError(f"{store}: could not read the release at {bare}{seen}.", error.payload)
     return ScrapeError(f"{store}: could not read the release at {bare}{seen}: {reason}", error.payload)
-
-
-class CatalogRelease(dict[str, Any]):
-    """A store's full catalog link beside the release, outside the keys used for tags and uploads."""
-
-    def __init__(self, release: dict[str, Any], catalog_url: str):
-        super().__init__(release)
-        self.catalog_url = catalog_url
 
 
 class MetadataMixin(ABC):
@@ -123,9 +116,9 @@ class MetadataMixin(ABC):
             "source": None,
             "url": url,
         }
-        if cfg.upload.ai_review.enabled and (catalog_url := self.parse_catalog_url(soup)):
-            return CatalogRelease(data, catalog_url)
-        return data
+        page = self.parse_catalog_url(soup) if cfg.upload.ai_review.enabled else None
+        byline = tuple(self.parse_album_mains(soup))
+        return CatalogRelease(data, page, byline) if page or byline else data
 
     def _settle_release(self, data: dict[str, Any], url, rls_id) -> dict[str, Any]:
         """The parsed release with its URLs, artists, tracks, type and label settled."""
@@ -146,6 +139,7 @@ class MetadataMixin(ABC):
             data["tracks"] = append_remixers_to_track_titles(data["tracks"])
         data["tracks"] = assign_track_totals(data["tracks"])
         data["title"], data["rls_type"] = self.determine_rls_type(data)
+        data["artists"] = release_artists(data, [data])
         data["label"] = self.process_label(data)
 
         if data["catno"] and data["catno"].replace(" ", "") == str(data["upc"]):
@@ -232,7 +226,7 @@ class MetadataMixin(ABC):
 
         num_tracks = len(tracks)
         base_titles = {strip_base_title(title_with_version(track["title"], track.get("version"))) for track in tracks}
-        main_artists = {artist[0] for artist in data.get("artists", []) if artist[1] == "main"}
+        main_artists = {name for name, role in release_artists(data, [data]) if role == "main"}
 
         title = data["title"]
         rls_type = data.get("rls_type").lower() if data.get("rls_type") else ""
@@ -269,7 +263,7 @@ class MetadataMixin(ABC):
         if rls_type and rls_type != "album":
             return title, data.get("rls_type")
 
-        # An album with 6+ main artists is surely a compilation
+        # Count album mains here. Rotating co-leads can easily exceed the threshold.
         if len(main_artists) >= 6:
             return title, "Compilation"
 
@@ -300,6 +294,10 @@ class MetadataMixin(ABC):
 
     def parse_release_group_year(self, soup) -> int | None:
         return self.parse_release_year(soup)
+
+    def parse_album_mains(self, soup) -> list[str]:
+        """Main artists on the store's release byline, independent of track credits."""
+        return []
 
     def parse_catalog_url(self, soup) -> str | None:
         """A public album link supplied by the store, if different from its short lookup link."""
@@ -468,6 +466,25 @@ def generate_artists(tracks):
     after one, `artists_from_tracks` builds them without joining (#1188).
     """
     return filter_artists(_release_artists(tracks), tracks)
+
+
+def release_artists(metadata, stores):
+    """Use a shared album byline only for ordinary albums. Preserve specialist and compilation credits."""
+    artists = metadata.get("artists", [])
+    lines = [store.album_mains for store in stores if isinstance(store, CatalogRelease) and store.album_mains]
+    if (
+        not lines
+        or metadata.get("rls_type") not in {None, "Album"}
+        or is_classical_release(metadata.get("genres") or [])
+    ):
+        return artists
+    return album_credits(artists, metadata["tracks"], lines)[0]
+
+
+def rebuild_artists(metadata, stores):
+    """Refresh album and track credits after merging or cleaning the tracks."""
+    metadata["artists"], metadata["tracks"] = artists_from_tracks(metadata["tracks"])
+    metadata["artists"] = release_artists(metadata, stores)
 
 
 def artists_from_tracks(tracks):
