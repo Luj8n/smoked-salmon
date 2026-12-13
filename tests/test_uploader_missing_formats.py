@@ -105,6 +105,26 @@ def test_a_picked_source_counts_only_what_its_own_edition_holds() -> None:
     assert edition_holdings(group, RELEASE, CONVERSIONS, source=cat1_flac).nothing_missing
 
 
+@pytest.mark.parametrize(
+    ("media", "year", "label", "catno", "held"),
+    [
+        ("WEB", 2020, "", "199332025758", True),
+        ("WEB", 2020, "Label", "", True),
+        ("WEB", 2020, "", "199332025759", False),
+        ("WEB", 2020, "Other", "", False),
+        ("WEB", 0, "", "", False),
+        ("CD", 2020, "", "", False),
+    ],
+)
+def test_missing_release_fields_when_converting_in_either_direction(media, year, label, catno, held) -> None:
+    full = {**_torrent(1, "FLAC", "24bit Lossless", year, media=media), "remasterCatalogueNumber": "0199332025758"}
+    partial = {**full, "remasterRecordLabel": label, "remasterCatalogueNumber": catno}
+    for source, other in ((full, partial), (partial, full)):
+        mp3 = {**other, "id": 2, "format": "MP3", "encoding": "V0 (VBR)"}
+        holdings = edition_holdings(_group(source, mp3), {**RELEASE, "source": media}, CONVERSIONS, source=source)
+        assert holdings.held_conversions == ({"MP3 V0"} if held else set())
+
+
 def test_a_search_row_reads_the_year_from_group_year() -> None:
     row = {
         "groupId": 7,
@@ -159,9 +179,8 @@ def test_a_format_is_held_only_when_the_edition_holds_it(seed: int) -> None:
     assert holdings.nothing_missing == all(h.torrent is not None for h in (holdings.source, *holdings.conversions))
 
 
-# One decider (#1192): held_formats, for --skip-flac-upload and cross-upload, asks edition_holdings. The oracles
-# below are both deciders as they stood before, copied from dupe_checker and missing_formats at 020d250f.
-def _old_site_edition(torrent: dict, group: dict) -> tuple[str, ...]:
+# Reference implementations based on the separate deciders before #1192 (020d250f), with the WEB rule below.
+def _edition_fields(torrent: dict, group: dict) -> tuple[str, ...]:
     fields = remaster_text(torrent)
     if fields is None:
         info = group.get("group") or {}
@@ -169,32 +188,37 @@ def _old_site_edition(torrent: dict, group: dict) -> tuple[str, ...]:
     return tuple(comparable(str(field or "")) for field in fields)
 
 
-def _old_held_formats(group, release, source_flac, formats, *, same_edition=False) -> set[str]:
+def _expected_match(source: dict | None, candidate: dict, group: dict) -> bool:
+    if source is None:
+        return True
+    left, right = _edition_fields(source, group), _edition_fields(candidate, group)
+    if source["media"] == candidate["media"] == "WEB" and left[0] and right[0]:
+        # In a dated WEB edition only the label and catalogue number can be incomplete.
+        return left[:2] == right[:2] and all(a == b for a, b in zip(left[2:], right[2:], strict=True) if a and b)
+    return left == right
+
+
+def _expected_held_formats(group, release, source_flac, formats, *, same_edition=False) -> set[str]:
     source_id = str(source_flac.get("id"))
     placed = None
     if same_edition:
         placed = next((t for t in group.get("torrents") or [] if str(t.get("id")) == source_id), None)
-    filed_under = _old_site_edition(placed, group) if placed is not None else None
     held = set()
     for name, (fmt, encoding) in formats.items():
         in_edition = matching_torrents(group, {**release, "format": fmt, "encoding": encoding})
-        if any(
-            str(t.get("id")) != source_id and (filed_under is None or _old_site_edition(t, group) == filed_under)
-            for t in in_edition
-        ):
+        if any(str(t.get("id")) != source_id and _expected_match(placed, t, group) for t in in_edition):
             held.add(name)
     return held
 
 
-def _old_edition_holdings(rset, release, conversions, source=None) -> list[tuple[str, tuple[dict, ...], str]]:
+def _expected_edition_holdings(rset, release, conversions, source=None) -> list[tuple[str, tuple[dict, ...], str]]:
     group_info = rset.get("group") or {}
-    filed_under = _old_site_edition(source, rset) if source is not None else None
 
     def decide(name: str, fmt: str, encoding: str) -> tuple[str, tuple[dict, ...], str]:
         held = tuple(
             torrent
             for torrent in held_in_group(rset, {**release, "format": fmt, "encoding": encoding})
-            if filed_under is None or _old_site_edition(torrent, rset) == filed_under
+            if _expected_match(source, torrent, rset)
         )
         if held:
             return name, held, f"this edition has {describe_torrent(held[0], group_info)}"
@@ -235,7 +259,7 @@ def _source_flac(rng: random.Random, group: dict) -> dict:
 
 
 @pytest.mark.parametrize("seed", range(500))
-def test_held_formats_still_decide_as_before_through_the_one_decider(seed: int) -> None:
+def test_held_formats_match_the_reference_for_filed_editions(seed: int) -> None:
     rng = random.Random(seed)
     group = _filed_group(rng)
     release = {**RELEASE, "year": rng.choice([2020, "2015", ""]), "edition_title": rng.choice(["", "deluxe"])}
@@ -244,7 +268,7 @@ def test_held_formats_still_decide_as_before_through_the_one_decider(seed: int) 
     source = _source_flac(rng, group)
     same_edition = rng.random() < 0.5
 
-    expected = _old_held_formats(group, release, source, formats, same_edition=same_edition)
+    expected = _expected_held_formats(group, release, source, formats, same_edition=same_edition)
 
     assert dupe_checker.held_formats(group, release, source, formats, same_edition=same_edition) == expected
     holdings = edition_holdings(group, release, formats, source=source, same_edition=same_edition)
@@ -252,7 +276,7 @@ def test_held_formats_still_decide_as_before_through_the_one_decider(seed: int) 
 
 
 @pytest.mark.parametrize("seed", range(500))
-def test_upload_only_missing_still_decides_as_before(seed: int) -> None:
+def test_upload_only_missing_matches_the_reference_for_filed_editions(seed: int) -> None:
     # Its callers' inputs: no source, or one of the group's FLACs of our edition, and conversions of other formats.
     rng = random.Random(seed)
     group = _filed_group(rng)
@@ -262,7 +286,7 @@ def test_upload_only_missing_still_decides_as_before(seed: int) -> None:
     holdings = edition_holdings(group, release, CONVERSIONS, source=source)
 
     found = [(h.name, h.torrents, h.reason) for h in (holdings.source, *holdings.conversions)]
-    assert found == _old_edition_holdings(group, release, CONVERSIONS, source)
+    assert found == _expected_edition_holdings(group, release, CONVERSIONS, source)
 
 
 def test_the_source_never_holds_a_conversion_of_its_own_format() -> None:

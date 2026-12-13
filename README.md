@@ -350,7 +350,11 @@ choose which are selected by default, and made with `-yyy`, name them in the con
 salmon up /data/path/to/album -s WEB --conversions 16bit
 ```
 Give `24bit`, `16bit`, `320` or `V0`, comma-separated, or `none` or `all`. Formats the edition already has are
-left out. Without `--conversions`, the picker lists every offered conversion, to be picked by number, only when
+left out. For WEB releases with the same known year and edition title, a blank label or catalogue number
+on either torrent doesn't distinguish editions. Conflicting labels or catalogue numbers still do. A UPC and
+its zero-padded EAN form count as the same number.
+
+Without `--conversions`, the picker lists every offered conversion, to be picked by number, only when
 `upload.conversions` names one on offer; the config only changes the default answer.
 
 For a mixed-rate FLAC release, the 16-bit conversion keeps native 16-bit tracks at 44.1 or 48 kHz and

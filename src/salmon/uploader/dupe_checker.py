@@ -1080,9 +1080,9 @@ def held_formats(
         release: The reviewed release metadata.
         source_flac: The FLAC the transcodes are made from, which never counts as held.
         formats: The format and encoding of each candidate, by name.
-        same_edition: Whether the source FLAC is filed under the transcodes' edition (catno included): only that
-            edition's torrents count, once the group is fetched. False, or the FLAC missing from the group: the
-            year and edition title decide.
+        same_edition: Whether the source FLAC is filed under the transcodes' edition. Its label and catalogue
+            number narrow the matches as well (see matches_for_conversion). False, or the FLAC missing from the
+            group: the year and edition title decide.
 
     Returns:
         The names of the candidates the edition already has.

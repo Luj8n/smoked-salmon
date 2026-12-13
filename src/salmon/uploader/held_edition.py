@@ -53,6 +53,25 @@ def _catno_key(catno: str) -> str:
     return "#" + (key.lstrip("0") or "0") if _is_barcode(catno) else key
 
 
+def matches_for_conversion(
+    source: tuple[str, str, str, str], candidate: tuple[str, str, str, str], *, web: bool
+) -> bool:
+    """Compare two filed_edition results when deciding whether to skip a conversion.
+
+    A WEB upload may list only the year. Missing label or catalogue metadata doesn't establish a separate
+    edition, but conflicting values do. Keep exact matching for physical pressings and undated editions.
+    """
+    if source == candidate:
+        return True
+    year, title, label, catno = source
+    other_year, other_title, other_label, other_catno = candidate
+    if not web or not year or year != other_year or title != other_title:
+        return False
+    if label and other_label and label != other_label:
+        return False
+    return not catno or not other_catno or _catno_key(catno) == _catno_key(other_catno)
+
+
 def names_ours(held: dict[str, str], ours: dict[str, str]) -> bool:
     """Whether a held edition is ours: year, label and catno agree, and the title too unless only the site has one."""
     if comparable(held["year"]) != comparable(ours["year"]) or comparable(held["label"]) != comparable(ours["label"]):

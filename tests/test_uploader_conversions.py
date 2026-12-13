@@ -444,6 +444,24 @@ def test_yyy_leaves_out_a_16bit_flac_held_in_the_edition_the_flac_was_filed_unde
     assert _formats(run)[1:] == ["MP3 320", "MP3 V0 (VBR)"]
 
 
+def test_yyy_skips_an_existing_web_flac_with_only_the_release_year(monkeypatch, torrents: Path) -> None:
+    # OPS listed the old 16-bit WEB under the year alone and our new 24-bit WEB under the label and barcode.
+    older = {**EDITION_16BIT_FLAC, "remasterRecordLabel": "", "remasterCatalogueNumber": ""}
+    uploaded = {
+        **EDITION_16BIT_FLAC,
+        "id": FIRST_TORRENT_ID,
+        "encoding": "24bit Lossless",
+        "remasterRecordLabel": "Self-Released",
+        "remasterCatalogueNumber": "0199332025758",
+    }
+    run = _run_conversion_up(monkeypatch, torrents, (), group_torrents=(older, uploaded))
+
+    assert run.result.exit_code == 0, run.result.output
+    assert HELD_16BIT in run.result.output
+    assert "Processing: 16bit" not in run.result.output
+    assert _formats(run)[1:] == ["MP3 320", "MP3 V0 (VBR)"]
+
+
 def test_the_prompt_leaves_out_the_16bit_flac_the_edition_holds(monkeypatch, torrents: Path) -> None:
     asked: list[Any] = []
 

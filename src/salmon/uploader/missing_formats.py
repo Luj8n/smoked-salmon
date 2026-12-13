@@ -7,6 +7,7 @@ import asyncclick as click
 
 from salmon.uploader.conversion_choice import downconversion_format, get_downconversion_options, wanted_conversions
 from salmon.uploader.dupe_checker import describe_torrent, filed_edition, held_in_group
+from salmon.uploader.held_edition import matches_for_conversion
 
 
 @dataclass(frozen=True)
@@ -83,8 +84,8 @@ def edition_holdings(
         wanted: The names of the conversions the run makes by default; None: all of them.
         source: The FLAC the conversions are made from and filed as transcodes of: the held torrent picked among
             several, our FLAC just uploaded, or the one --skip-flac-upload transcodes. It is the source, and never
-            holds a conversion. Found in the group (by id), a conversion counts as held only in its edition as the
-            site files it (catalogue number included). None, or not in the group: every match counts.
+            holds a conversion. When found by id, its filed edition narrows the matches (see matches_for_conversion).
+            None, or not in the group: every match counts.
         same_edition: Whether the conversions are filed under the source's edition. False: every match counts,
             the source's own torrent aside.
 
@@ -96,13 +97,14 @@ def edition_holdings(
     source_id = _torrent_id(source) if source is not None else None
     placed = next((t for t in rset.get("torrents") or [] if _torrent_id(t) == source_id), None) if source_id else None
     filed_under = filed_edition(placed, rset) if placed is not None and same_edition else None
+    web = placed is not None and placed.get("media") == release.get("source") == "WEB"
 
     def decide(name: str, fmt: str, encoding: str) -> Holding:
         held = tuple(
             torrent
             for torrent in held_in_group(rset, {**release, "format": fmt, "encoding": encoding})
             if (source_id is None or _torrent_id(torrent) != source_id)
-            and (filed_under is None or filed_edition(torrent, rset) == filed_under)
+            and (filed_under is None or matches_for_conversion(filed_under, filed_edition(torrent, rset), web=web))
         )
         if held:
             return Holding(name, held, f"this edition has {describe_torrent(held[0], group_info)}")
