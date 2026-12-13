@@ -196,6 +196,7 @@ def test_ai_review_can_use_the_selected_store_when_its_player_page_is_inaccessib
     monkeypatch.setattr(cfg.upload.ai_review, "enabled", True)
     tags = make_release_data()
     tags["upc"] = "0000000000001"
+    tags["tracks"]["1"]["1"]["title"] = "Private file title"
     baseline = album_metadata_snapshot(tags)
     picked, url = _get(QOBUZ_URL, True, tags)
 
@@ -205,7 +206,8 @@ def test_ai_review_can_use_the_selected_store_when_its_player_page_is_inaccessib
     record = prompt.split("Store records parsed by salmon before combining sources or editing:\n")[1].split("\n\n")[0]
     assert '"store": "Qobuz"' in record and '"title": "Qobuz Title"' in record
     assert '"track_count": 1' in record
-    assert "User Title" not in record and "0000000000001" not in record and "Track One" not in prompt
+    assert "User Title" not in record and "0000000000001" not in record and "Private file title" not in prompt
+    assert '"title": "Track One"' in record  # Only the selected store supplies track details.
     assert "https://www.qobuz.com/gb-en/album/-/0887396827479" in prompt
     assert baseline["title"] == "Example Release"
     assert searches == []

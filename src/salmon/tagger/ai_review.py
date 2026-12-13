@@ -26,7 +26,13 @@ from salmon.tagger.ai_artists import (
 )
 from salmon.tagger.ai_genres import guard_genres
 from salmon.tagger.ai_release_type import RELEASE_TYPE_GUIDANCE, guard_release_type, resolve_release_type
-from salmon.tagger.ai_sources import ScrapedMetadata, catalog_guidance, catalog_identity, normalize_evidence_url
+from salmon.tagger.ai_sources import (
+    ScrapedMetadata,
+    catalog_guidance,
+    catalog_identity,
+    diagnostic_url,
+    normalize_evidence_url,
+)
 from salmon.tagger.combine import rename_track_artists
 from salmon.tagger.sources.base import standardize_genres
 
@@ -114,6 +120,10 @@ Research:
   Missing page access or an omitted field is not evidence that metadata is wrong.
 - Use the store records salmon already parsed for this pick, even when the browser cannot load a store.
   When a change relies on those records, credit salmon's store lookup. Parsed fields can include inferences.
+  Compare track_credits by ISRC or title and disc.track position. When sources disagree, name the track
+  and store in the summary. "stated" means a store explicitly supplied the role. "inferred" includes
+  roles assigned by salmon, including Tidal's main/guest distinction. A name can still be credited there.
+  Track roles do not establish album roles. Lists with omitted_track_count are partial.
   A supplied store record is not a browser visit. Open each citation by its full public URL, including
   search results. Use the literal https URL for open_page instead of a turn reference when possible.
   Cite the URL actually opened, with the same region and slug. Omit inaccessible pages.
@@ -224,7 +234,7 @@ def _format_prompt(
             [
                 "",
                 "Store records parsed by salmon before combining sources or editing:",
-                json.dumps(records, indent=2, ensure_ascii=False),
+                json.dumps(records, ensure_ascii=False),
             ]
         )
     prompt.extend(
@@ -1075,12 +1085,14 @@ def format_ai_review_citations(review: dict[str, Any]) -> list[str]:
     }
     lines: list[str] = []
     unmatched = False
+    uncited = opened_page_urls.copy()
     for citation in citations:
         if not isinstance(citation, dict):
             continue
         title = citation.get("title", "Untitled source")
         url = citation.get("url", "")
-        if normalize_evidence_url(url) in opened_page_urls:
+        if (normalized := normalize_evidence_url(url)) in opened_page_urls:
+            uncited.discard(normalized)
             supports = citation.get("supports")
             claims = ", ".join(s for s in supports if isinstance(s, str)) if isinstance(supports, list) else ""
             support_text = f" ({claims})" if claims else ""
@@ -1090,6 +1102,9 @@ def format_ai_review_citations(review: dict[str, Any]) -> list[str]:
             lines.append(f"- {title} [no recorded page visit]: {url}")
     if unmatched and review.get("_web_activity"):
         lines.insert(0, review["_web_activity"])
+        if uncited:
+            lines.append("Recorded page URLs without a matching citation:")
+            lines.extend(f"- {diagnostic_url(url)}" for url in sorted(uncited))
     return lines or ["No citations were returned."]
 
 

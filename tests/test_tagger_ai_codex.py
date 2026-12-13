@@ -309,3 +309,34 @@ def test_only_successfully_completed_web_actions_count():
     ]
     urls, _ = ai_codex._web_activity("\n".join(map(json.dumps, events)).encode())
     assert urls == ["https://example.com/completed", "https://other.example"]
+
+
+def test_codex_lists_unmatched_recorded_pages_without_searches_or_sensitive_parameters(cli):
+    apple = "https://music.apple.com/us/album/upstate-savior-complex/1731234989"
+    audiomack = "https://audiomack.com/artist/album/upstate-savior-complex"
+    other = "https://audiomack.com/artist/song/springstreet"
+    events = [
+        _event({"type": "search", "query": "private search"}),
+        _event({"type": "open_page", "url": apple}),
+        _event({"type": "open_page", "url": apple + "?i=123"}),
+        _event({"type": "find_in_page", "url": other + "?token=private#fragment"}),
+        _event({"type": "open_page", "url": "https://user:password@example.org/hidden"}),
+        _event({"type": "open_page", "url": "https://unfinished.example"}, "item.started"),
+    ]
+    (cli / "events.jsonl").write_text("\n".join(map(json.dumps, events)))
+    response = make_review(urls=[audiomack], genres=["Electronic", "Rock"])
+    response["citations"] = [
+        {"url": apple, "title": "Apple"},
+        {"url": audiomack, "title": "Audiomack", "supports": ["genres: Rock"]},
+    ]
+    (cli / "response.json").write_text(json.dumps(response))
+    result = anyio.run(_request, _config())
+    guarded, _ = anyio.run(ai_review._apply_ai_review_guardrails, make_metadata(), result, None)
+    assert guarded["metadata"]["genres"] == ["Electronic"]
+    assert audiomack not in guarded["metadata"]["urls"]
+    lines = ai_review.format_ai_review_citations(guarded)
+    text = "\n".join(lines)
+    assert "[opened]" in text and "[no recorded page visit]" in text
+    assert other in text and apple + "?i=123" in text
+    assert sum(line.endswith(apple) for line in lines) == 1
+    assert all(value not in text for value in ("private", "fragment", "password", "unfinished.example"))

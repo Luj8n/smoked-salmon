@@ -6,9 +6,15 @@ Does not inspect audio or edit individual track titles or filenames. Disabled by
 Salmon trims whitespace around record labels when it reads tags, parses stores and applies edits.
 It keeps internal spacing. A blank label counts as missing. This also runs with AI review disabled.
 
-The reviewer receives the original album tags and a separate album-level record from each selected store,
-including its track count and the credits and identifiers salmon parsed. It can use these records when
-a public page is inaccessible.
+The reviewer receives the original album tags and a separate record from each selected store.
+Each record includes the store’s track titles, disc and track numbers, ISRCs when available, and artist
+credits before merging. Salmon distinguishes roles stated by the store from roles it inferred, including
+Tidal’s main and guest roles. These track details are read-only and exclude local filenames and paths.
+Salmon shares a 48,000-character allowance for track details equally across selected records and reports
+how many tracks it omitted from each partial list.
+
+If iTunes finds no albums for a query, salmon also searches the Apple Music catalog once per storefront
+that answered. This fallback works with AI review disabled.
 
 Salmon checks the album byline separately from the track credits, even with AI review off.
 On a non-classical album, if the available store bylines agree on one artist and only that artist
@@ -23,6 +29,8 @@ searches the store by artist and title and checks the album ID before using a re
 A citation marked `[no recorded page visit]` has no matching visit in the provider's log. Opening another
 regional listing or a short link for the same album does not verify the cited URL.
 When a citation is unmatched, the Codex web log reports searches, page actions and distinct page URLs.
+It lists recorded URLs that did not match any citation so you can compare regions, paths and track IDs.
+Diagnostics hide query values except for numeric identifiers.
 A search result counts only if a later completed open or find action points to its URL or an unambiguous
 reference in the event log. A recorded action alone cannot establish what the page said.
 

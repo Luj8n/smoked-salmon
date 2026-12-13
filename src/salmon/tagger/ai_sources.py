@@ -1,4 +1,4 @@
-"""Album-level evidence from the store releases the user selected for this metadata pick."""
+"""Album and track evidence from the store releases the user selected for this metadata pick."""
 
 import json
 import re
@@ -6,10 +6,14 @@ from copy import deepcopy
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
+from salmon.common.redaction import redact_secrets
 from salmon.sources import AppleMusicBase, QobuzBase
 from salmon.tagger.album_credits import CatalogRelease
-from salmon.tagger.sources import without_tracking
+from salmon.tagger.sources import METASOURCES, without_tracking
 from salmon.tagger.sources.qobuz import PUBLIC_PAGE
+
+# Split the track evidence budget across stores so a large box set cannot crowd out later sources.
+TRACK_CREDIT_CHARS = 48_000
 
 
 class ScrapedMetadata(dict[str, Any]):
@@ -21,6 +25,38 @@ class ScrapedMetadata(dict[str, Any]):
     def __init__(self, metadata: dict[str, Any], store_records: list[dict[str, Any]]) -> None:
         super().__init__(metadata)
         self.store_records = store_records
+
+
+def _track_rows(store, tracks, budget):
+    """Read only store-side credit fields, before the merge mutates tracks or removes assumption markers."""
+    parser = METASOURCES.get(store)
+    states_roles = parser is not None and parser.Scraper.states_credits
+    for disc, items in tracks.items():
+        for number, track in items.items():
+            row: dict[str, Any] = {"position": f"{disc}.{number}", "title": track.get("title")}
+            if track.get("isrc"):
+                row["isrc"] = track["isrc"]
+            guesses = track.get("assumed_artists", ())
+            for name, role in track.get("artists", []):
+                basis = "stated" if states_roles and (name, role) not in guesses else "inferred"
+                row.setdefault(basis, {}).setdefault(role, []).append(name)
+            budget -= len(json.dumps(row, ensure_ascii=False)) + 2
+            if budget < 0:
+                return
+            yield row
+
+
+def store_records(picks: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Snapshot each selected store separately, including a bounded read-only track list."""
+    records = []
+    for store, release in picks:
+        record = store_record(store, release)
+        rows = list(_track_rows(store, release["tracks"], TRACK_CREDIT_CHARS // len(picks)))
+        record["track_credits"] = rows
+        if omitted := record["track_count"] - len(rows):
+            record["omitted_track_count"] = omitted
+        records.append(record)
+    return records
 
 
 def store_record(store: str, release: dict[str, Any]) -> dict[str, Any]:
@@ -77,6 +113,15 @@ def normalize_evidence_url(url: str | None) -> str | None:
         part for part in parts.query.split("&") if not re.match(r"^utm(?:_[^=]*)?(?:=|$)", part, re.IGNORECASE)
     )
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, query, ""))
+
+
+def diagnostic_url(url: str) -> str:
+    """Display a normalized page action without leaking search text or credentials in its query."""
+    parts = urlsplit(url)
+    query = parts.query
+    if query and not re.fullmatch(r"(?:i|id|track_id|album_id)=[0-9]+", query):
+        query = "[redacted]"
+    return redact_secrets(parts._replace(query=query).geturl())
 
 
 def catalog_identity(url: str | None) -> tuple[str, str] | None:
