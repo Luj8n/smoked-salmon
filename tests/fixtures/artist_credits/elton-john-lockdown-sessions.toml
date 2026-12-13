@@ -1,0 +1,1349 @@
+album = "Elton John, The Lockdown Sessions"
+why = "One artist's album of duets, some of them other artists' songs with him as a guest: tracks 6 (Gorillaz), 8 (Miley Cyrus) and 12 (Lil Nas X) are led by others with Elton John featured, the bonus-track shape. On track 3 the stores disagree: MusicBrainz and Discogs give Surfaces with Elton John featured, Deezer and Qobuz both as main. Track 12 has no Qobuz performers line."
+edition = "EMI 2021, 16 tracks, UPC 602438711611: Deezer 265764282 = MusicBrainz 3a823c2c = Discogs 21373180; Qobuz is UPC 0602438711857, the same 16 tracks in the same order."
+known_wrong = ["qobuz: each duet partner (Dua Lipa, Charlie Puth, Brandi Carlile and nine more) is a guessed guest: Qobuz names both MainArtist, and the album's artists[] lists only Elton John", "qobuz: on 3, where Qobuz names Surfaces and Elton John both MainArtist, Elton John is main and Surfaces a guess; Deezer has both main, MusicBrainz and Discogs Surfaces with Elton John featured", "qobuz: 12 has no performers line, so Elton John is main and its performer, Lil Nas X, a guessed guest", "qobuz: 7's 'Olly Alexander (Years & Years)' is read as one guest's name, where the other stores credit Years & Years as main", "musicbrainz: 8's 'Miley Cyrus feat. WATT, Elton John, Yo-Yo Ma, Robert Trujillo & Chad Smith' is read with every name main, Miley Cyrus as 'MILEY'", "merge: 7 credits the files' Olly Alexander and the other stores' Years & Years as mains, and Qobuz's guessed 'Olly Alexander (Years & Years)' a guest beside them, so the singer and the band are each named twice", "output: ALBUMARTIST is 'Various', not Elton John", "merge-picard: 7 credits Years & Years main, from the Picard files' 'Elton John & Years & Years', and Qobuz's 'Olly Alexander (Years & Years)' a guest beside it, the band named twice, as in the merge, which also has the files' Olly Alexander main", "output-picard: Nothing Else Matters is 'Miley Cyrus (feat. Various)', so Elton John is not named on a track of his own album, nor WATT, Yo-Yo Ma, Robert Trujillo or Chad Smith; the output names all six", "output-picard: It's a Sin is 'Elton John, Years & Years (feat. Olly Alexander (Years & Years))', the band named as a main and again inside the guest's name"]
+files_from = "deezer"
+output = true
+
+[sources]
+deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
+discogs = "the public API's release (no token), trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
+tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
+
+[right]
+how_we_know = "Deezer, MusicBrainz, Discogs and Qobuz agree: Elton John the album's artist; Gorillaz, Miley Cyrus and Lil Nas X lead 6, 8 and 12 with Elton John featured (Qobuz has no line for 12, and gives Lil Nas X as its performer); 6LACK on 6, and Andrew Watt, Yo-Yo Ma, Robert Trujillo and Chad Smith on 8, featured; PNAU the remixer on 1; the other tracks name two or three mains"
+open = "Not judged by the test: the release-wide judge reads Elton John's guest credits on 6, 8 and 12 beside his main ones as 'main and guest at once', which here is right, and whether a duet partner is the release's main or guest is RED's call, not the stores'. Per track: 6, 8 and 12 led by their own artists with Elton John a guest; 3 open (Surfaces with Elton John featured, or both main)"
+
+[today.deezer]
+release = ["Elton John (main)", "Dua Lipa (main)", "PNAU (remixer)", "Young Thug (main)", "Nicki Minaj (main)", "Surfaces (main)", "Charlie Puth (main)", "Rina Sawayama (main)", "Gorillaz (main)", "Elton John (guest)", "6LACK (guest)", "Years & Years (main)", "Miley Cyrus (main)", "WATT (guest)", "Yo-Yo Ma (guest)", "Robert Trujillo (guest)", "Chad Smith (guest)", "SG Lewis (main)", "Brandi Carlile (main)", "Jimmie Allen (main)", "Lil Nas X (main)", "Eddie Vedder (main)", "Stevie Wonder (main)", "Stevie Nicks (main)", "Glen Campbell (main)"]
+tracks = 16
+
+[today.musicbrainz]
+release = ["Elton John (main)", "Dua Lipa (main)", "PNAU (remixer)", "Young Thug (main)", "Nicki Minaj (main)", "Surfaces (main)", "Elton John (guest)", "Charlie Puth (main)", "Rina Sawayama (main)", "Gorillaz (main)", "6LACK (guest)", "Years & Years (main)", "Miley Cyrus (main)", "Watt (main)", "Yo-Yo Ma (main)", "Robert Trujillo (main)", "Chad Smith (main)", "SG Lewis (main)", "Brandi Carlile (main)", "Jimmie Allen (main)", "Lil Nas X (main)", "Eddie Vedder (main)", "Stevie Wonder (main)", "Stevie Nicks (main)", "Glen Campbell (main)"]
+tracks = 16
+
+[today.discogs]
+release = ["Elton John (main)", "Dua Lipa (main)", "Pnau (remixer)", "Young Thug (main)", "Nicki Minaj (main)", "Surfaces (main)", "Elton John (guest)", "Charlie Puth (main)", "Rina Sawayama (main)", "Gorillaz (main)", "6lack (guest)", "Years & Years (main)", "Miley Cyrus (main)", "Andrew Watt (guest)", "Chad Smith (guest)", "Robert Trujillo (guest)", "Yo-Yo Ma (guest)", "SG Lewis (main)", "Brandi Carlile (main)", "Jimmie Allen (main)", "Lil Nas X (main)", "Eddie Vedder (main)", "Stevie Wonder (main)", "Stevie Nicks (main)", "Glen Campbell (main)"]
+tracks = 16
+
+[today.qobuz]
+release = ["Elton John (main)", "Dua Lipa (guest)", "PNAU (remixer)", "Young Thug (guest)", "Nicki Minaj (guest)", "Surfaces (guest)", "Charlie Puth (guest)", "Rina Sawayama (guest)", "Gorillaz (main)", "Elton John (guest)", "6LACK (guest)", "Olly Alexander (Years & Years) (guest)", "Miley Cyrus (main)", "Watt (guest)", "Yo-Yo Ma (guest)", "Robert Trujillo (guest)", "Chad Smith (guest)", "SG Lewis (guest)", "Brandi Carlile (guest)", "Jimmie Allen (guest)", "Lil Nas X (guest)", "Eddie Vedder (guest)", "Stevie Wonder (guest)", "Stevie Nicks (guest)", "Glen Campbell (guest)"]
+tracks = 16
+
+[today.merge]
+release = ["Elton John (main)", "Dua Lipa (main)", "PNAU (remixer)", "Young Thug (main)", "Nicki Minaj (main)", "Surfaces (main)", "Charlie Puth (main)", "Rina Sawayama (main)", "Gorillaz (main)", "Elton John (guest)", "6LACK (guest)", "Olly Alexander (main)", "Years & Years (main)", "Olly Alexander (Years & Years) (guest)", "Miley Cyrus (main)", "WATT (guest)", "Yo-Yo Ma (guest)", "Robert Trujillo (guest)", "Chad Smith (guest)", "SG Lewis (main)", "Brandi Carlile (main)", "Jimmie Allen (main)", "Lil Nas X (main)", "Eddie Vedder (main)", "Stevie Wonder (main)", "Stevie Nicks (main)", "Glen Campbell (main)"]
+tracks = 16
+credits = ["1.1: Elton John (main), Dua Lipa (main), PNAU (remixer)", "1.2: Elton John (main), Young Thug (main), Nicki Minaj (main)", "1.3: Surfaces (main), Elton John (main)", "1.4: Elton John (main), Charlie Puth (main)", "1.5: Rina Sawayama (main), Elton John (main)", "1.6: Gorillaz (main), Elton John (guest), 6LACK (guest)", "1.7: Elton John (main), Olly Alexander (main), Years & Years (main), Olly Alexander (Years & Years) (guest)", "1.8: Miley Cyrus (main), WATT (guest), Elton John (guest), Yo-Yo Ma (guest), Robert Trujillo (guest), Chad Smith (guest)", "1.9: Elton John (main), SG Lewis (main)", "1.10: Elton John (main), Brandi Carlile (main)", "1.11: Jimmie Allen (main), Elton John (main)", "1.12: Lil Nas X (main), Elton John (guest)", "1.13: Elton John (main), Eddie Vedder (main)", "1.14: Elton John (main), Stevie Wonder (main)", "1.15: Elton John (main), Stevie Nicks (main)", "1.16: Glen Campbell (main), Elton John (main)"]
+
+[today.output]
+albumartist = "Various"
+tracks = ["Elton John & Dua Lipa | Cold Heart (PNAU Remix) | REMIXER PNAU", "Elton John, Young Thug, Nicki Minaj | Always Love You", "Surfaces & Elton John | Learn To Fly", "Elton John & Charlie Puth | After All", "Rina Sawayama & Elton John | Chosen Family", "Gorillaz (feat. Elton John & 6LACK) | The Pink Phantom", "Elton John, Olly Alexander, Years & Years (feat. Olly Alexander (Years & Years)) | It's a sin (global reach mix)", "Miley Cyrus (feat. Various) | Nothing Else Matters", "Elton John & SG Lewis | Orbit", "Elton John & Brandi Carlile | Simple Things", "Jimmie Allen & Elton John | Beauty In The Bones", "Lil Nas X (feat. Elton John) | One Of Me", "Elton John & Eddie Vedder | E-Ticket", "Elton John & Stevie Wonder | Finish Line", "Elton John & Stevie Nicks | Stolen Car", "Glen Campbell & Elton John | I'm Not Gonna Miss You"]
+
+[today."output-guests-in-title"]
+albumartist = "Various"
+tracks = ["Elton John & Dua Lipa | Cold Heart (PNAU Remix) | REMIXER PNAU", "Elton John, Young Thug, Nicki Minaj | Always Love You", "Surfaces & Elton John | Learn To Fly", "Elton John & Charlie Puth | After All", "Rina Sawayama & Elton John | Chosen Family", "Gorillaz | The Pink Phantom (feat. Elton John & 6LACK)", "Elton John, Olly Alexander, Years & Years | It's a sin (global reach mix) (feat. Olly Alexander (Years & Years))", "Miley Cyrus | Nothing Else Matters (feat. Various)", "Elton John & SG Lewis | Orbit", "Elton John & Brandi Carlile | Simple Things", "Jimmie Allen & Elton John | Beauty In The Bones", "Lil Nas X | One Of Me (feat. Elton John)", "Elton John & Eddie Vedder | E-Ticket", "Elton John & Stevie Wonder | Finish Line", "Elton John & Stevie Nicks | Stolen Car", "Glen Campbell & Elton John | I'm Not Gonna Miss You"]
+
+[today.merge-picard]
+release = ["Elton John (main)", "Dua Lipa (main)", "PNAU (remixer)", "Young Thug (main)", "Nicki Minaj (main)", "Elton John (guest)", "Surfaces (main)", "Charlie Puth (main)", "Rina Sawayama (main)", "6LACK (guest)", "Gorillaz (main)", "Years & Years (main)", "Olly Alexander (Years & Years) (guest)", "Andrew Watt (guest)", "Yo‐Yo Ma (guest)", "Robert Trujillo (guest)", "Chad Smith (guest)", "Miley Cyrus (main)", "SG Lewis (main)", "Brandi Carlile (main)", "Jimmie Allen (main)", "Lil Nas X (main)", "Eddie Vedder (main)", "Stevie Wonder (main)", "Stevie Nicks (main)", "Glen Campbell (main)"]
+tracks = 16
+credits = ["1.1: Elton John (main), Dua Lipa (main), PNAU (remixer)", "1.2: Elton John (main), Young Thug (main), Nicki Minaj (main)", "1.3: Elton John (guest), Surfaces (main)", "1.4: Elton John (main), Charlie Puth (main)", "1.5: Rina Sawayama (main), Elton John (main)", "1.6: Elton John (guest), 6LACK (guest), Gorillaz (main)", "1.7: Elton John (main), Years & Years (main), Olly Alexander (Years & Years) (guest)", "1.8: Andrew Watt (guest), Elton John (guest), Yo‐Yo Ma (guest), Robert Trujillo (guest), Chad Smith (guest), Miley Cyrus (main)", "1.9: Elton John (main), SG Lewis (main)", "1.10: Elton John (main), Brandi Carlile (main)", "1.11: Jimmie Allen (main), Elton John (main)", "1.12: Elton John (guest), Lil Nas X (main)", "1.13: Elton John (main), Eddie Vedder (main)", "1.14: Elton John (main), Stevie Wonder (main)", "1.15: Elton John (main), Stevie Nicks (main)", "1.16: Glen Campbell (main), Elton John (main)"]
+
+[today.output-picard]
+albumartist = "Various"
+tracks = ["Elton John & Dua Lipa | Cold Heart (PNAU Remix) | REMIXER PNAU", "Elton John, Young Thug, Nicki Minaj | Always Love You", "Surfaces (feat. Elton John) | Learn To Fly", "Elton John & Charlie Puth | After All", "Rina Sawayama & Elton John | Chosen Family", "Gorillaz (feat. Elton John & 6LACK) | The Pink Phantom", "Elton John, Years & Years (feat. Olly Alexander (Years & Years)) | It's a sin (global reach mix)", "Miley Cyrus (feat. Various) | Nothing Else Matters", "Elton John & SG Lewis | Orbit", "Elton John & Brandi Carlile | Simple Things", "Jimmie Allen & Elton John | Beauty In The Bones", "Lil Nas X (feat. Elton John) | One Of Me", "Elton John & Eddie Vedder | E-Ticket", "Elton John & Stevie Wonder | Finish Line", "Elton John & Stevie Nicks | Stolen Car", "Glen Campbell & Elton John | I'm Not Gonna Miss You"]
+
+# The files' tags.
+# Constructed in deemix's default FLAC shape from Deezer data (the case's own deezer fixture), not copied
+# from anyone's files: every name in the track's artists as its own plain ARTIST value, guests included,
+# the title with Deezer's version, the album artist in ALBUMARTIST, the full release date.
+
+[[track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Cold Heart (PNAU Remix)"]
+artist = ["Elton John", "Dua Lipa", "PNAU"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Always Love You"]
+artist = ["Elton John", "Young Thug", "Nicki Minaj"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Learn To Fly"]
+artist = ["Surfaces", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["After All"]
+artist = ["Elton John", "Charlie Puth"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Chosen Family"]
+artist = ["Rina Sawayama", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["The Pink Phantom"]
+artist = ["Gorillaz", "Elton John", "6LACK"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["It's a sin (global reach mix)"]
+artist = ["Elton John", "Olly Alexander"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Nothing Else Matters"]
+artist = ["Miley Cyrus", "WATT", "Elton John", "Yo-Yo Ma", "Robert Trujillo", "Chad Smith"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Orbit"]
+artist = ["Elton John", "SG Lewis"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Simple Things"]
+artist = ["Elton John", "Brandi Carlile"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["Beauty In The Bones"]
+artist = ["Jimmie Allen", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "12.flac"
+tracknumber = ["12"]
+discnumber = ["1"]
+title = ["One Of Me"]
+artist = ["Lil Nas X", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "13.flac"
+tracknumber = ["13"]
+discnumber = ["1"]
+title = ["E-Ticket"]
+artist = ["Elton John", "Eddie Vedder"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "14.flac"
+tracknumber = ["14"]
+discnumber = ["1"]
+title = ["Finish Line"]
+artist = ["Elton John", "Stevie Wonder"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "15.flac"
+tracknumber = ["15"]
+discnumber = ["1"]
+title = ["Stolen Car"]
+artist = ["Elton John", "Stevie Nicks"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[track]]
+file = "16.flac"
+tracknumber = ["16"]
+discnumber = ["1"]
+title = ["I'm Not Gonna Miss You"]
+artist = ["Glen Campbell", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the case's MusicBrainz recording, not copied from anyone's
+# files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Cold Heart (PNAU remix)"]
+artist = ["Elton John & Dua Lipa"]
+artists = ["Elton John", "Dua Lipa"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Always Love You"]
+artist = ["Elton John, Young Thug & Nicki Minaj"]
+artists = ["Elton John", "Young Thug", "Nicki Minaj"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Learn to Fly"]
+artist = ["Surfaces feat. Elton John"]
+artists = ["Surfaces", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["After All"]
+artist = ["Elton John & Charlie Puth"]
+artists = ["Elton John", "Charlie Puth"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Chosen Family"]
+artist = ["Rina Sawayama & Elton John"]
+artists = ["Rina Sawayama", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["The Pink Phantom"]
+artist = ["Gorillaz feat. Elton John & 6LACK"]
+artists = ["Gorillaz", "Elton John", "6LACK"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["It’s a sin (global reach mix)"]
+artist = ["Elton John & Years & Years"]
+artists = ["Elton John", "Years & Years"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Nothing Else Matters"]
+artist = ["Miley Cyrus feat. Andrew Watt, Elton John, Yo‐Yo Ma, Robert Trujillo & Chad Smith"]
+artists = ["Miley Cyrus", "Andrew Watt", "Elton John", "Yo‐Yo Ma", "Robert Trujillo", "Chad Smith"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Orbit"]
+artist = ["Elton John & SG Lewis"]
+artists = ["Elton John", "SG Lewis"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Simple Things"]
+artist = ["Elton John & Brandi Carlile"]
+artists = ["Elton John", "Brandi Carlile"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["Beauty in the Bones"]
+artist = ["Jimmie Allen & Elton John"]
+artists = ["Jimmie Allen", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "12.flac"
+tracknumber = ["12"]
+discnumber = ["1"]
+title = ["One of Me"]
+artist = ["Lil Nas X feat. Elton John"]
+artists = ["Lil Nas X", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "13.flac"
+tracknumber = ["13"]
+discnumber = ["1"]
+title = ["E‐Ticket"]
+artist = ["Elton John & Eddie Vedder"]
+artists = ["Elton John", "Eddie Vedder"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "14.flac"
+tracknumber = ["14"]
+discnumber = ["1"]
+title = ["Finish Line"]
+artist = ["Elton John & Stevie Wonder"]
+artists = ["Elton John", "Stevie Wonder"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "15.flac"
+tracknumber = ["15"]
+discnumber = ["1"]
+title = ["Stolen Car"]
+artist = ["Elton John & Stevie Nicks"]
+artists = ["Elton John", "Stevie Nicks"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+[[picard_track]]
+file = "16.flac"
+tracknumber = ["16"]
+discnumber = ["1"]
+title = ["I’m Not Gonna Miss You"]
+artist = ["Glen Campbell & Elton John"]
+artists = ["Glen Campbell", "Elton John"]
+album = ["The Lockdown Sessions"]
+albumartist = ["Elton John"]
+date = ["2021-10-22"]
+
+# What each store sent, trimmed as [sources] says.
+[stores]
+deezer = '''
+{
+ "id": 265764282,
+ "title": "The Lockdown Sessions",
+ "upc": "602438711611",
+ "cover_xl": "https://example.invalid/cover.jpg",
+ "genres": {
+  "data": [
+   {
+    "id": 132,
+    "name": "Pop"
+   }
+  ]
+ },
+ "label": "EMI",
+ "release_date": "2021-10-22",
+ "tracklist": [
+  {
+   "SNG_ID": "1522676892",
+   "SNG_TITLE": "Cold Heart",
+   "VERSION": "(PNAU Remix)",
+   "ARTISTS": [
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "Dua Lipa"
+    ],
+    "remixer": [
+     "PNAU"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "1",
+   "ISRC": "GBUM72104705",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676902",
+   "SNG_TITLE": "Always Love You",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "Young Thug",
+     "Nicki Minaj"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "2",
+   "ISRC": "GBUM72105172",
+   "EXPLICIT_LYRICS": "1",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676912",
+   "SNG_TITLE": "Learn To Fly",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Surfaces",
+     "Elton John"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "3",
+   "ISRC": "GBUM72105887",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676922",
+   "SNG_TITLE": "After All",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "Charlie Puth"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "4",
+   "ISRC": "GBUM72105396",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676932",
+   "SNG_TITLE": "Chosen Family",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Rina Sawayama",
+     "Elton John"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "5",
+   "ISRC": "GBUM72105818",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676942",
+   "SNG_TITLE": "The Pink Phantom",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "featuring": [
+     "Elton John",
+     "6LACK"
+    ],
+    "main_artist": [
+     "Gorillaz"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "6",
+   "ISRC": "GBUM72105820",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676952",
+   "SNG_TITLE": "It's a sin",
+   "VERSION": "(global reach mix)",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "Years & Years"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "7",
+   "ISRC": "GBUM72105509",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676962",
+   "SNG_TITLE": "Nothing Else Matters",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "featuring": [
+     "WATT",
+     "Elton John",
+     "Yo-Yo Ma",
+     "Robert Trujillo",
+     "Chad Smith"
+    ],
+    "main_artist": [
+     "Miley Cyrus"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "8",
+   "ISRC": "QMKHM2100037",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676972",
+   "SNG_TITLE": "Orbit",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "SG Lewis"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "9",
+   "ISRC": "GBUM72105136",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522676982",
+   "SNG_TITLE": "Simple Things",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "Brandi Carlile"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "10",
+   "ISRC": "GBUM72105174",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522677002",
+   "SNG_TITLE": "Beauty In The Bones",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Jimmie Allen",
+     "Elton John"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "11",
+   "ISRC": "GBUM72105821",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522677012",
+   "SNG_TITLE": "One Of Me",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "featuring": [
+     "Elton John"
+    ],
+    "main_artist": [
+     "Lil Nas X"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "12",
+   "ISRC": "USSM12105735",
+   "EXPLICIT_LYRICS": "1",
+   "MEDIA_VERSION": "3"
+  },
+  {
+   "SNG_ID": "1522677022",
+   "SNG_TITLE": "E-Ticket",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "Eddie Vedder"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "13",
+   "ISRC": "GBUM72105173",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522677032",
+   "SNG_TITLE": "Finish Line",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "Stevie Wonder"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "14",
+   "ISRC": "GBUM72105169",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522677042",
+   "SNG_TITLE": "Stolen Car",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Elton John",
+     "Stevie Nicks"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "15",
+   "ISRC": "GBUM72105171",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  },
+  {
+   "SNG_ID": "1522677052",
+   "SNG_TITLE": "I'm Not Gonna Miss You",
+   "VERSION": "",
+   "ARTISTS": [
+    {},
+    {}
+   ],
+   "SNG_CONTRIBUTORS": {
+    "main_artist": [
+     "Glen Campbell",
+     "Elton John"
+    ]
+   },
+   "DISK_NUMBER": "1",
+   "TRACK_NUMBER": "16",
+   "ISRC": "GBUM72105841",
+   "EXPLICIT_LYRICS": "0",
+   "MEDIA_VERSION": "4"
+  }
+ ]
+}
+'''
+musicbrainz = "3a823c2c-b8fa-464a-8942-636dd2d558a5"
+discogs = '''
+{
+ "id": 21373180,
+ "year": 2021,
+ "artists": [
+  {
+   "name": "Elton John",
+   "anv": "",
+   "role": "",
+   "id": 57103
+  }
+ ],
+ "labels": [
+  {
+   "name": "EMI",
+   "catno": "none",
+   "id": 26126
+  }
+ ],
+ "formats": [
+  {
+   "name": "File"
+  }
+ ],
+ "title": "The Lockdown Sessions",
+ "released": "2021-10-22",
+ "genres": [
+  "Pop"
+ ],
+ "tracklist": [
+  {
+   "position": "1",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "Dua Lipa",
+     "anv": "",
+     "role": "",
+     "id": 4357593
+    }
+   ],
+   "title": "Cold Heart (PNAU Remix)",
+   "extraartists": [
+    {
+     "name": "Pnau",
+     "anv": "",
+     "role": "Remix",
+     "id": 9549
+    }
+   ],
+   "duration": "3:22"
+  },
+  {
+   "position": "2",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "Young Thug (2)",
+     "anv": "",
+     "role": "",
+     "id": 3243777
+    },
+    {
+     "name": "Nicki Minaj",
+     "anv": "",
+     "role": "",
+     "id": 1615988
+    }
+   ],
+   "title": "Always Love You",
+   "duration": "4:17"
+  },
+  {
+   "position": "3",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Surfaces",
+     "anv": "",
+     "role": "",
+     "id": 6890536
+    }
+   ],
+   "title": "Learn To Fly",
+   "extraartists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "Featuring",
+     "id": 57103
+    }
+   ],
+   "duration": "3:31"
+  },
+  {
+   "position": "4",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "Charlie Puth",
+     "anv": "",
+     "role": "",
+     "id": 4061019
+    }
+   ],
+   "title": "After All",
+   "duration": "3:28"
+  },
+  {
+   "position": "5",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Rina Sawayama",
+     "anv": "",
+     "role": "",
+     "id": 3371472
+    },
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    }
+   ],
+   "title": "Chosen Family",
+   "duration": "4:40"
+  },
+  {
+   "position": "6",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Gorillaz",
+     "anv": "",
+     "role": "",
+     "id": 6378
+    }
+   ],
+   "title": "The Pink Phantom",
+   "extraartists": [
+    {
+     "name": "6lack",
+     "anv": "",
+     "role": "Featuring",
+     "id": 4561700
+    },
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "Featuring",
+     "id": 57103
+    }
+   ],
+   "duration": "4:13"
+  },
+  {
+   "position": "7",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "Years & Years",
+     "anv": "",
+     "role": "",
+     "id": 3458283
+    }
+   ],
+   "title": "It's A Sin",
+   "duration": "4:44"
+  },
+  {
+   "position": "8",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Miley Cyrus",
+     "anv": "",
+     "role": "",
+     "id": 676432
+    }
+   ],
+   "title": "Nothing Else Matters",
+   "extraartists": [
+    {
+     "name": "Andrew Watt (3)",
+     "anv": "WATT",
+     "role": "Featuring",
+     "id": 3821409
+    },
+    {
+     "name": "Chad Smith",
+     "anv": "",
+     "role": "Featuring",
+     "id": 225315
+    },
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "Featuring",
+     "id": 57103
+    },
+    {
+     "name": "Robert Trujillo",
+     "anv": "",
+     "role": "Featuring",
+     "id": 490079
+    },
+    {
+     "name": "Yo-Yo Ma",
+     "anv": "",
+     "role": "Featuring",
+     "id": 276145
+    }
+   ],
+   "duration": "6:35"
+  },
+  {
+   "position": "9",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "SG Lewis",
+     "anv": "",
+     "role": "",
+     "id": 4401954
+    }
+   ],
+   "title": "Orbit",
+   "duration": "3:28"
+  },
+  {
+   "position": "10",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "Brandi Carlile",
+     "anv": "",
+     "role": "",
+     "id": 502784
+    }
+   ],
+   "title": "Simple Things",
+   "duration": "4:11"
+  },
+  {
+   "position": "11",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Jimmie Allen (3)",
+     "anv": "",
+     "role": "",
+     "id": 6655726
+    },
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    }
+   ],
+   "title": "Beauty In The Bones",
+   "duration": "3:50"
+  },
+  {
+   "position": "12",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Lil Nas X",
+     "anv": "",
+     "role": "",
+     "id": 7080995
+    }
+   ],
+   "title": "One Of Me",
+   "extraartists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "Featuring",
+     "id": 57103
+    }
+   ],
+   "duration": "2:41"
+  },
+  {
+   "position": "13",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "Eddie Vedder",
+     "anv": "",
+     "role": "",
+     "id": 262214
+    }
+   ],
+   "title": "E-Ticket",
+   "duration": "3:18"
+  },
+  {
+   "position": "14",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "Stevie Wonder",
+     "anv": "",
+     "role": "",
+     "id": 18956
+    }
+   ],
+   "title": "Finish Line",
+   "duration": "4:24"
+  },
+  {
+   "position": "15",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    },
+    {
+     "name": "Stevie Nicks",
+     "anv": "",
+     "role": "",
+     "id": 13735
+    }
+   ],
+   "title": "Stolen Car",
+   "duration": "5:37"
+  },
+  {
+   "position": "16",
+   "type_": "track",
+   "artists": [
+    {
+     "name": "Glen Campbell",
+     "anv": "",
+     "role": "",
+     "id": 175776
+    },
+    {
+     "name": "Elton John",
+     "anv": "",
+     "role": "",
+     "id": 57103
+    }
+   ],
+   "title": "I'm Not Going To Miss You",
+   "duration": "2:56"
+  }
+ ]
+}
+'''
+qobuz = '''
+{
+ "id": "0602438711857",
+ "upc": "0602438711857",
+ "title": "The Lockdown Sessions",
+ "version": null,
+ "tracks_count": 16,
+ "artist": {
+  "name": "Elton John"
+ },
+ "artists": [
+  {
+   "name": "Elton John",
+   "roles": [
+    "main-artist"
+   ]
+  }
+ ],
+ "genres_list": [
+  "Pop/Rock",
+  "Pop/Rock→Pop"
+ ],
+ "image": {
+  "large": "https://example.invalid/cover.jpg"
+ },
+ "tracks": {
+  "items": [
+   {
+    "title": "Cold Heart",
+    "version": "PNAU Remix",
+    "track_number": 1,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist, ComposerLyricist - Dua Lipa, MainArtist, Vocalist - Nicholas Littlemore, Producer, DrumProgrammer, ComposerLyricist - Peter Mayes, Producer, Engineer, DrumProgrammer, ComposerLyricist - Sam Littlemore, Producer, DrumProgrammer, ComposerLyricist - PNAU, Remixer - Mark Schick, VocalProducer - Rafael Fadul, Engineer - Josh Gudwin, MixingEngineer - Randy Merrill, MasteringEngineer - Bernie Taupin, ComposerLyricist - Dean Meredith, ComposerLyricist - Andrew Meecham, ComposerLyricist"
+   },
+   {
+    "title": "Always Love You",
+    "version": null,
+    "track_number": 2,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist, ComposerLyricist - Young Thug, MainArtist, Vocalist - Nicki Minaj, MainArtist, RapVocalist, ComposerLyricist - Andrew Watt, Producer, BackgroundVocalist - Louis Bell, Producer, Programmer, ComposerLyricist - Paul Lamalfa, Engineer - Marco Sonzini, AdditionalEngineer - MANNY MARROQUIN, MixingEngineer - Chris Galland, MixingEngineer - Robin Florent, MixingSecondEngineer - Scott Desmarais, MixingSecondEngineer - Jeremie Inhaber, MixingSecondEngineer - Randy Merrill, MasteringEngineer - Chelsea Fodero, ProductionCoordinator - Jeffery Lamar Williams, ComposerLyricist - Andrew Wotman, ComposerLyricist - Ali Tamposi, ComposerLyricist - Billy Walsh, ComposerLyricist"
+   },
+   {
+    "title": "Learn To Fly",
+    "version": null,
+    "track_number": 3,
+    "performer": {
+     "name": "Surfaces"
+    },
+    "performers": "Surfaces, MainArtist - Elton John, MainArtist - Colin Padalecki, Producer, ComposerLyricist - Forrest Frank, Producer, ComposerLyricist - Alex Sacco, MixingEngineer - Colin Leonard, MasteringEngineer - Luke Swirsky, MixingEngineer"
+   },
+   {
+    "title": "After All",
+    "version": null,
+    "track_number": 4,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist, ComposerLyricist - Charlie Puth, MainArtist, Producer, RecordingEngineer, Engineer, MixingEngineer, Vocalist, ComposerLyricist - MANNY MARROQUIN, MixingEngineer - Chris Galland, MixingEngineer - Robin Florent, MixingSecondEngineer - Scott Desmarais, MixingSecondEngineer - Jeremie Inhaber, MixingSecondEngineer - Mattias Bylund, StringArranger - Randy Merrill, MasteringEngineer - Jacob Kasher Hindlin, ComposerLyricist"
+   },
+   {
+    "title": "Chosen Family",
+    "version": null,
+    "track_number": 5,
+    "performer": {
+     "name": "Rina Sawayama"
+    },
+    "performers": "Rina Sawayama, MainArtist, Vocalist, ComposerLyricist - Elton John, MainArtist, Vocalist - Danny L Harle, Producer, Programmer, ComposerLyricist - Tim Rowkins, MixingEngineer - Robin Schmidt, MasteringEngineer - Jonny Lattimer, ComposerLyricist"
+   },
+   {
+    "title": "The Pink Phantom",
+    "version": null,
+    "track_number": 6,
+    "performer": {
+     "name": "Gorillaz"
+    },
+    "performers": "Gorillaz, MainArtist, Producer, Vocalist - Elton John, FeaturedArtist, Vocalist - 6LACK, FeaturedArtist, Vocalist - Remi Kabaka, Producer, DrumProgrammer, ComposerLyricist - Stephen Sedgwick, MixingEngineer - John Davis, MasteringEngineer - Damon Albarn, ComposerLyricist - Ricardo Valdez Valentine Jr, ComposerLyricist"
+   },
+   {
+    "title": "It's a sin",
+    "version": "global reach mix",
+    "track_number": 7,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist - Olly Alexander (Years & Years), MainArtist - Stuart Price, Producer, MixingEngineer, DrumProgrammer - Pet Shop Boys, Producer - Alex Robinson, RecordingEngineer - Toby Alington, RecordingEngineer - Harpaal Sanghera, RecordingSecondEngineer - Olly Alexander, Vocalist - Randy Merrill, MasteringEngineer - NEIL TENNANT, ComposerLyricist - Chris Lowe, ComposerLyricist"
+   },
+   {
+    "title": "Nothing Else Matters",
+    "version": null,
+    "track_number": 8,
+    "performer": {
+     "name": "Miley Cyrus"
+    },
+    "performers": "Miley Cyrus, MainArtist, Vocalist - Watt, FeaturedArtist - Elton John, FeaturedArtist - Yo-Yo Ma, FeaturedArtist - Robert Trujillo, FeaturedArtist - Chad Smith, FeaturedArtist - Andrew Watt, Producer, StringArranger - Paul Lamalfa, Engineer - ALAN MOULDER, MixingEngineer - Caesar Edmunds, MixingSecondEngineer - Mike Block, StringArranger - Randy Merrill, MasteringEngineer - James Hetfield, ComposerLyricist - Lars Ulrich, ComposerLyricist"
+   },
+   {
+    "title": "Orbit",
+    "version": null,
+    "track_number": 9,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist, ComposerLyricist - SG Lewis, MainArtist, Producer, Programmer - Josh Gudwin, MixingEngineer - Sophie Frances Cooke, BackgroundVocalist, ComposerLyricist - Randy Merrill, MasteringEngineer - Samuel George Lewis, ComposerLyricist"
+   },
+   {
+    "title": "Simple Things",
+    "version": null,
+    "track_number": 10,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist, BackgroundVocalist, ComposerLyricist - Brandi Carlile, MainArtist, Vocalist, BackgroundVocalist - Andrew Watt, Producer, BackgroundVocalist - Paul Lamalfa, Engineer, MixingEngineer - Marco Sonzini, AdditionalEngineer, MixingSecondEngineer - Nate Yaccino, AdditionalEngineer - Bobby Tis, AdditionalEngineer - Tim Hanseroth, BackgroundVocalist - Phil Hanseroth, BackgroundVocalist - Randy Merrill, MasteringEngineer - Chelsea Fodero, ProductionCoordinator - Andrew Wotman, ComposerLyricist - Roman Campolo, ComposerLyricist"
+   },
+   {
+    "title": "Beauty In The Bones",
+    "version": null,
+    "track_number": 11,
+    "performer": {
+     "name": "Jimmie Allen"
+    },
+    "performers": "Jimmie Allen, MainArtist, Vocalist, ComposerLyricist - Elton John, MainArtist, Vocalist - Taylor Bird, Producer, RecordingEngineer, MixingEngineer, DrumProgrammer, ComposerLyricist - Bruce Roberts, Producer, ComposerLyricist - Tom Norris, Engineer, DrumProgrammer - Peter Stengaard, AdditionalEngineer - Phil Bentley, ComposerLyricist - Randy Merrill, MasteringEngineer"
+   },
+   {
+    "title": "One Of Me",
+    "version": null,
+    "track_number": 12,
+    "performer": {
+     "name": "Lil Nas X"
+    },
+    "performers": null
+   },
+   {
+    "title": "E-Ticket",
+    "version": null,
+    "track_number": 13,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist, ComposerLyricist - Eddie Vedder, MainArtist, Vocalist, BackgroundVocalist, ComposerLyricist - Andrew Watt, Producer, BackgroundVocalist - Paul Lamalfa, Engineer - Marco Sonzini, AdditionalEngineer - Mark 'Spike' Stent, MixingEngineer - Randy Merrill, MasteringEngineer - Chelsea Fodero, ProductionCoordinator - Andrew Wotman, ComposerLyricist"
+   },
+   {
+    "title": "Finish Line",
+    "version": null,
+    "track_number": 14,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist, ComposerLyricist - Stevie Wonder, MainArtist, Vocalist - Andrew Watt, Producer, BackgroundVocalist - Paul Lamalfa, Engineer - Marco Sonzini, AdditionalEngineer - STEVE Churchyard, AdditionalEngineer - Gabe Burch, RecordingSecondEngineer - Serban Ghenea, MixingEngineer - John Hanes, MixingEngineer - Mark Kibble, VocalArranger, BackgroundVocalist - Charlotte Lawrence, BackgroundVocalist - The Samples, BackgroundVocalist - Naarai Jacobs, BackgroundVocalist - David Campbell, StringArranger - Randy Merrill, MasteringEngineer - Chelsea Fodero, ProductionCoordinator - Andrew Wotman, ComposerLyricist - Ali Tamposi, ComposerLyricist - Roman Campolo, ComposerLyricist"
+   },
+   {
+    "title": "Stolen Car",
+    "version": null,
+    "track_number": 15,
+    "performer": {
+     "name": "Elton John"
+    },
+    "performers": "Elton John, MainArtist, Vocalist, ComposerLyricist - Stevie Nicks, MainArtist, Vocalist, BackgroundVocalist - Andrew Watt, Producer, BackgroundVocalist - Paul Lamalfa, Engineer - Marco Sonzini, AdditionalEngineer - STEVE Churchyard, AdditionalEngineer - Gabe Burch, RecordingSecondEngineer - Serban Ghenea, MixingEngineer - John Hanes, MixingEngineer - Ali Tamposi, BackgroundVocalist, ComposerLyricist - David Campbell, StringArranger - Randy Merrill, MasteringEngineer - Chelsea Fodero, ProductionCoordinator - Andrew Wotman, ComposerLyricist"
+   },
+   {
+    "title": "I'm Not Gonna Miss You",
+    "version": null,
+    "track_number": 16,
+    "performer": {
+     "name": "Glen Campbell"
+    },
+    "performers": "Glen Campbell, MainArtist, Vocalist, ComposerLyricist - Elton John, MainArtist, Vocalist - Julian Raymond, Producer, ComposerLyricist - STEVE MARCANTONIO, RecordingEngineer - Howard Willing, Engineer - Giles Martin, VocalProducer - Lars Fox, Engineer - CHRIS LORD-ALGE, MixingEngineer - Randy Merrill, MasteringEngineer"
+   }
+  ]
+ }
+}
+'''

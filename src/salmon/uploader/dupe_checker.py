@@ -12,8 +12,15 @@ import asyncclick as click
 
 from salmon import cfg, interaction
 from salmon.common import RE_FEAT, make_searchstrs, normalize_accents, re_strip
-from salmon.common.strings import artist_keys, comparable, numeric_id
-from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker
+from salmon.common.strings import (
+    artist_keys,
+    classical_artist_matches,
+    comparable,
+    composer_title_forms,
+    numeric_id,
+    split_type_marker,
+)
+from salmon.errors import AbortAndDeleteFolder, RequestError, SkipTracker, UploadOnlyMissing
 from salmon.trackers.base import hold_request_messages
 from salmon.uploader.upload import generate_catno
 
@@ -98,9 +105,9 @@ def _title_words(title: str | None) -> set[str]:
     Returns:
         The set of normalized words in the title, empty if there is no title.
     """
-    album = _sanitize_album_for_dupe_check(title)
-    # Not _RE_TYPE_SUFFIX, which takes a type only at the end: here it goes wherever it follows a space, so it is seldom
-    # the one word two different titles share. These words are only compared, never searched.
+    album = split_type_marker(_sanitize_album_for_dupe_check(title)).title
+    # And a bare type wherever it follows a space, so it is seldom the one word two different titles share. These words
+    # are only compared, never searched.
     album = re.sub(r" ?(- )? (EP|Single)\b", "", album)
     album = re.sub(r"\(?[Ff]eat(\.|uring)? [^\)]+\)?", "", album)
     normalized = re_strip(album, filter_nonscrape=False)
@@ -253,7 +260,7 @@ async def _group_id_of_url(gazelle_site: "BaseGazelleApi", url: str) -> int | No
     query = parse.parse_qs(parse.urlparse(url).query)
     if "torrentid" in query and "id" not in query:
         torrent_id = numeric_id(query["torrentid"][0].strip())
-        if torrent_id and (group_id := await gazelle_site.get_redirect_torrentgroupid(torrent_id)):
+        if torrent_id and (group_id := await gazelle_site.torrent_group_id(torrent_id)):
             return group_id
         click.echo("Could not get group ID from torrent ID.")
         return None
@@ -332,7 +339,7 @@ async def _prompt_for_recent_upload_results(
                 torrent_id = recent_uploads[group_id_num - 1][0]
                 # Need to convert torrent ID to group ID
                 try:
-                    result_group_id = await gazelle_site.get_redirect_torrentgroupid(torrent_id)
+                    result_group_id = await gazelle_site.torrent_group_id(torrent_id)
                     if result_group_id is not None:
                         return result_group_id
                     click.echo("Could not get group ID from torrent ID.")
@@ -398,6 +405,8 @@ async def resolve_existing_group(
     offer_deletion: bool = True,
     release: dict[str, Any] | None = None,
     offer_skip: bool = False,
+    *,
+    offer_missing: bool = False,
 ) -> int | None:
     """Show the candidates fetch_existing_group_candidates found, and prompt the user for a group.
 
@@ -411,6 +420,8 @@ async def resolve_existing_group(
             the prompts offer: the one result it matches, and abort when the group already holds it.
         offer_skip: Whether the prompts offer skipping this tracker, which raises SkipTracker: once a torrent
             is up, so that a tracker which already has the release can be passed over without aborting the run.
+        offer_missing: Whether the group question offers uploading only the formats the edition is missing, which
+            raises UploadOnlyMissing (see _confirm_group_id).
 
     Returns:
         Group ID or None for new group.
@@ -433,7 +444,9 @@ async def resolve_existing_group(
             gazelle_site, results, offer_deletion, default=suggest_group(results, release), offer_skip=offer_skip
         )
     if group_id:
-        confirmation = await _confirm_group_id(gazelle_site, group_id, results, offer_deletion, release, offer_skip)
+        confirmation = await _confirm_group_id(
+            gazelle_site, group_id, results, offer_deletion, release, offer_skip, offer_missing=offer_missing
+        )
         if confirmation is True:
             return group_id
         return None
@@ -447,6 +460,8 @@ async def check_existing_group(
     our_title: str | None = None,
     release: dict[str, Any] | None = None,
     offer_skip: bool = False,
+    *,
+    offer_missing: bool = False,
 ) -> int | None:
     """Check for existing group and prompt user for selection.
 
@@ -459,13 +474,21 @@ async def check_existing_group(
         our_title: Our release's title, passed through to fetch_existing_group_candidates.
         release: Our release, passed through to resolve_existing_group.
         offer_skip: Whether to offer skipping this tracker, passed through to resolve_existing_group.
+        offer_missing: Passed through to resolve_existing_group.
 
     Returns:
         Group ID or None for new group.
     """
     results, recent_uploads = await fetch_existing_group_candidates(gazelle_site, searchstrs, our_title)
     return await resolve_existing_group(
-        gazelle_site, searchstrs, results, recent_uploads, offer_deletion, release, offer_skip
+        gazelle_site,
+        searchstrs,
+        results,
+        recent_uploads,
+        offer_deletion,
+        release,
+        offer_skip,
+        offer_missing=offer_missing,
     )
 
 
@@ -660,6 +683,10 @@ def suggest_group(results: list[dict], release: dict[str, Any] | None) -> str:
     accents and punctuation aside); the year must be the same on both sides, and present. A group is keyed on the
     original year, so our group year is compared when we have one, and our (edition) year otherwise.
 
+    A classical group is credited "<composers> performed by <performers> under <conductors>" and its name may
+    start with a composer ("Haydn: "): the prefix is dropped from either title when it names one of our
+    composers, and the credit matches when its composer and its performers part name ours.
+
     Args:
         results: The tracker's search results, in the order printed.
         release: Our release, with its artists, title, and group year or year.
@@ -669,17 +696,24 @@ def suggest_group(results: list[dict], release: dict[str, Any] | None) -> str:
     """
     if not results or not release:
         return ""
-    title = comparable(release.get("title"))
-    artists = artist_keys(release.get("artists"))
+    pairs = list(release.get("artists") or [])
+    composers = [name for name, role in pairs if role == "composer"]
+    performers = [name for name, role in pairs if role == "main"]
+    # A type set apart ("Album - EP") is no part of either title; a bare one may be.
+    titles = composer_title_forms(split_type_marker(release.get("title"), bare=False).title, composers)
+    artists = artist_keys(pairs)
     year = str(release.get("group_year") or release.get("year") or "").strip()
-    if not title or not artists or not year:
+    if not titles or not artists or not year:
         return ""
     matches = [
         str(number)
         for number, result in enumerate(results, 1)
         if result.get("groupId") is not None
-        and comparable(html.unescape(str(result.get("groupName") or ""))) == title
-        and comparable(html.unescape(str(result.get("artist") or ""))) in artists
+        and titles & composer_title_forms(split_type_marker(result.get("groupName"), bare=False).title, composers)
+        and (
+            comparable(html.unescape(str(result.get("artist") or ""))) in artists
+            or classical_artist_matches(result.get("artist"), composers, performers)
+        )
         and str(result.get("groupYear") or "").strip() == year
     ]
     return matches[0] if len(matches) == 1 else ""
@@ -759,12 +793,16 @@ def _group_as_result(group: dict) -> dict:
 
 
 async def recheck_edition(
-    gazelle_site: "BaseGazelleApi", group_id: int, release: dict[str, Any], weighed_against: dict[str, Any] | None
-) -> int | None:
+    gazelle_site: "BaseGazelleApi",
+    group_id: int,
+    release: dict[str, Any],
+    weighed_against: dict[str, Any] | None,
+    *,
+    only_missing: bool = False,
+) -> tuple[int | None, dict | None]:
     """Weigh a group picked or given before the review against the reviewed edition.
 
-    The group is fetched once. Only a torrent of the reviewed edition that the pick did not already name for
-    weighed_against asks again, with abort as the default, as the first check does.
+    Fetched once. Only a reviewed-edition torrent the pick did not name for weighed_against asks again (abort default).
 
     Args:
         gazelle_site: The tracker API instance.
@@ -772,31 +810,38 @@ async def recheck_edition(
         release: The reviewed release.
         weighed_against: The release the group was picked for, as it was then; None for a group given with
             --group-id, which nothing weighed.
+        only_missing: Whether the user chose, when the group was picked, to upload only the formats its edition is
+            missing. That choice stands unless the question is asked again, which offers it too.
 
     Returns:
-        The group to upload to, or None for a new group.
+        The group to upload to (None: a new group), and that group as fetched ({} if the fetch failed: do not refetch).
 
     Raises:
         click.Abort: If the user aborts.
         AbortAndDeleteFolder: If the user chooses to delete the music folder.
+        UploadOnlyMissing: The user chose, now or when the group was picked, to upload only what the edition is
+            missing; it carries the group as fetched here.
     """
     try:
         group = _group_as_result(await gazelle_site.torrentgroup(group_id))
     except RequestError as err:
         click.secho(
             f"\nCould not re-check group {group_id} on {gazelle_site.site_string} against the reviewed edition "
-            f"({err}): check it holds no torrent like this one.",
+            f"({err}): check it holds no torrent like this one, and that the upload is not filed as a second "
+            "edition.",
             fg="red",
             bold=True,
         )
-        return group_id
+        return group_id, {}
     named = {torrent.get("id") for torrent in held_in_group(group, weighed_against)}
     if all(torrent.get("id") in named for torrent in held_in_group(group, release)):
-        return group_id
+        if only_missing:
+            raise UploadOnlyMissing(group_id, group)
+        return group_id, group
     click.secho(f"\nThe reviewed edition is already in group {group_id}:", fg="red", bold=True)
     # The fetched group's own id, so the row is found and not fetched again.
-    confirmed = await _confirm_group_id(gazelle_site, group["groupId"], [group], release=release)
-    return group_id if confirmed else None
+    confirmed = await _confirm_group_id(gazelle_site, group["groupId"], [group], release=release, offer_missing=True)
+    return (group_id, group) if confirmed else (None, None)
 
 
 async def print_torrents(
@@ -892,6 +937,17 @@ def _is_remaster(torrent: dict) -> bool:
     )
 
 
+def remaster_text(torrent: dict) -> tuple[str, str, str, str] | None:
+    """A remaster's year, title, label and catalogue number as the site sent them; None for an original release."""
+    if not _is_remaster(torrent):
+        return None
+    year, title, label, catno = (
+        str(torrent.get(key) or "")
+        for key in ("remasterYear", "remasterTitle", "remasterRecordLabel", "remasterCatalogueNumber")
+    )
+    return year, title, label, catno
+
+
 def _edition_catno(torrent: dict, group: dict) -> str:
     """Catalogue number of the torrent's edition; only an original release falls back to the group's."""
     if _is_remaster(torrent):
@@ -899,19 +955,13 @@ def _edition_catno(torrent: dict, group: dict) -> str:
     return ((group.get("group") or {}).get("catalogueNumber") or "").strip()
 
 
-def _site_edition(torrent: dict, group: dict) -> tuple[str, str, str, str]:
+def filed_edition(torrent: dict, group: dict) -> tuple[str, str, str, str]:
     """A torrent's edition as the site files it: year, title, label and catalogue number, each comparable().
 
     An original release has no edition fields of its own and takes the group's year, label and catalogue number.
     """
-    if _is_remaster(torrent):
-        fields = (
-            torrent.get("remasterYear"),
-            torrent.get("remasterTitle"),
-            torrent.get("remasterRecordLabel"),
-            torrent.get("remasterCatalogueNumber"),
-        )
-    else:
+    fields = remaster_text(torrent)
+    if fields is None:
         info = group.get("group") or {}
         fields = (info.get("year"), "", info.get("recordLabel"), info.get("catalogueNumber"))
     # comparable(): "CAT-2" and "CAT2" name one release, however each was typed.
@@ -1019,38 +1069,27 @@ def held_formats(
     source_flac: dict,
     formats: dict[str, tuple[str, str]],
     *,
-    uploaded: bool = False,
+    same_edition: bool = False,
 ) -> set[str]:
     """Find the formats that the release's edition in the group already holds, the source FLAC aside.
+
+    missing_formats.edition_holdings decides it, as it does for uploading only what is missing (#1192).
 
     Args:
         group: The group, as the tracker's torrentgroup API returns it.
         release: The reviewed release metadata.
         source_flac: The FLAC the transcodes are made from, which never counts as held.
         formats: The format and encoding of each candidate, by name.
-        uploaded: Whether this run sent the source FLAC, with the form the transcodes use. The site has then
-            filed it under their edition, catalogue number included, so a format is held only by a torrent in
-            that edition. The group must be fetched after the upload. False (a FLAC already on the site, which
-            may be filed under another edition), or a source FLAC missing from the group, keeps to the year
-            and edition title.
+        same_edition: Whether the source FLAC is filed under the transcodes' edition (catno included): only that
+            edition's torrents count, once the group is fetched. False, or the FLAC missing from the group: the
+            year and edition title decide.
 
     Returns:
         The names of the candidates the edition already has.
     """
-    source_id = str(source_flac.get("id"))
-    placed = None
-    if uploaded:
-        placed = next((t for t in group.get("torrents") or [] if str(t.get("id")) == source_id), None)
-    filed_under = _site_edition(placed, group) if placed is not None else None
-    held = set()
-    for name, (fmt, encoding) in formats.items():
-        in_edition = matching_torrents(group, {**release, "format": fmt, "encoding": encoding})
-        if any(
-            str(t.get("id")) != source_id and (filed_under is None or _site_edition(t, group) == filed_under)
-            for t in in_edition
-        ):
-            held.add(name)
-    return held
+    from salmon.uploader.missing_formats import edition_holdings  # missing_formats imports this module
+
+    return edition_holdings(group, release, formats, source=source_flac, same_edition=same_edition).held_conversions
 
 
 def held_in_group(rset: dict, release: dict[str, Any] | None) -> list[dict]:
@@ -1081,6 +1120,22 @@ def _printable_row(row: dict) -> bool:
     )
 
 
+async def _fetched_group(gazelle_site: "BaseGazelleApi", group_id: int, rset: dict) -> dict:
+    """The group as torrentgroup gives it: rset if it is that already, else fetched.
+
+    A search row names its torrents' ids and editions in other fields, or not at all: uploading only what the
+    edition is missing reads the held torrent's id and edition (#1169). A later tracker's upload then reads the
+    group from it instead of fetching it; the first tracker's is fetched again after the review, as before.
+    Here, beside the question that needs it: missing_formats imports this module.
+
+    Raises:
+        RequestError: The fetch failed: the tracker is skipped as on any other failed request at its question.
+    """
+    if "group" in rset:
+        return rset
+    return _group_as_result(await gazelle_site.torrentgroup(group_id))
+
+
 async def _confirm_group_id(
     gazelle_site: "BaseGazelleApi",
     group_id: int,
@@ -1088,11 +1143,14 @@ async def _confirm_group_id(
     offer_deletion: bool = True,
     release: dict[str, Any] | None = None,
     offer_skip: bool = False,
+    *,
+    offer_missing: bool = False,
 ) -> bool:
     """Confirm upload to a torrent group.
 
     When the group's edition already holds our media, format and encoding, that torrent is named and
-    the default answer is abort. It is not refused: a trump is a legitimate upload.
+    the default answer is abort, or with offer_missing uploading only what the edition is missing. It is not
+    refused: a trump is a legitimate upload.
 
     Args:
         gazelle_site: The tracker API instance.
@@ -1101,6 +1159,8 @@ async def _confirm_group_id(
         offer_deletion: Whether to offer folder deletion option.
         release: Our release, with its source, format, encoding and edition.
         offer_skip: Whether to offer skipping this tracker, which raises SkipTracker.
+        offer_missing: Whether to offer, when the edition holds our format, uploading only the formats it is
+            missing (#1169), which raises UploadOnlyMissing with the group as fetched.
 
     Returns:
         True if confirmed, False otherwise.
@@ -1124,19 +1184,22 @@ async def _confirm_group_id(
             fg="red",
             bold=True,
         )
+    missing = bool(held) and offer_missing
     while True:
         answer = (
             await interaction.prompt(
                 click.style(
                     "\nAre you sure you would you like to upload this torrent to this group? [Y]es, "
+                    f"{'upload only the [m]issing formats, ' if missing else ''}"
                     f"[n]ew group, {'[s]kip this tracker, ' if offer_skip else ''}[a]bort"
                     f"{', [d]elete music folder' if offer_deletion else ''}",
                     fg="magenta",
                 ),
-                default="a" if held else "Y",
+                default=("m" if missing else "a") if held else "Y",
                 options=interaction.Options(
                     (
                         interaction.Option("y", "Upload to this group"),
+                        *((interaction.Option("m", "Upload only the missing formats"),) if missing else ()),
                         interaction.Option("n", "New group"),
                         *((interaction.Option("s", "Skip this tracker", action=True),) if offer_skip else ()),
                         interaction.Option("a", "Abort", action=True),
@@ -1156,6 +1219,8 @@ async def _confirm_group_id(
             raise SkipTracker
         elif answer == "d" and offer_deletion:
             raise AbortAndDeleteFolder
+        elif resp == "m" and missing:
+            raise UploadOnlyMissing(group_id, await _fetched_group(gazelle_site, group_id, rset))
         elif resp == "y":
             return True
         elif resp == "n":

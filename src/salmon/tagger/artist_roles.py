@@ -1,53 +1,49 @@
-"""Keep the selected source's explicit artist roles when merging tags and other sources."""
+"""Reconcile plain file ARTIST tags with store roles after resolving names and aliases."""
 
-from salmon.common.strings import comparable
+from collections.abc import Collection, Sequence
 
-_PERFORMING_ROLES = {"main", "guest", "remixer", "conductor", "composer"}
+import msgspec
 
-
-def source_roles(track):
-    roles = {}
-    for name, role in track["artists"]:
-        if role in _PERFORMING_ROLES:
-            roles.setdefault(comparable(name), []).append(role)
-    for variation in track.get("artist_variations", []):
-        if variation["role"] in roles.get(comparable(variation["name"]), []):
-            roles.setdefault(comparable(variation["anv"]), []).append(variation["role"])
-    return roles
+from salmon.common.credits import Claim, Credit, Role, Source
+from salmon.tagger.sources import METASOURCES
 
 
-def _apply(artists, roles, aliases):
-    corrected = []
-    seen = set()
-    for name, role in artists:
-        preferred = roles.get(comparable(name)) if role in {"main", "guest"} else None
-        for selected in preferred or [role]:
-            key = (aliases.get(comparable(name), comparable(name)), selected)
-            if key not in seen:
-                corrected.append((name, selected))
-                seen.add(key)
-    return corrected
+def prefer_store_roles(claims: Sequence[Claim], kept: Collection[Credit]) -> list[Claim]:
+    """The first store to name a file artist can identify them as guest, remixer, composer or conductor.
 
-
-def merge_roles(base, incoming, selected, preferences):
-    """Only resolve known names' main/guest roles; keep unlisted artists and additional production credits.
-
-    Preferences belong to one album merge, keyed by the local track object so pairing/renumbering cannot move
-    them to a different song. None preserves combine_tracks' standalone behaviour.
+    Keep additional credits, explicit guests, unlisted artists and artists remixing their own work.
+    A guess from a store that distinguishes guesses from credits cannot displace the file's main.
     """
-    if preferences is None:
-        return list(base["artists"]), incoming["artists"]
-    if selected:
-        preferences[id(base)] = {}
-    roles = preferences.setdefault(id(base), {})
-    additions = source_roles(incoming)
-    for variation in incoming.get("artist_variations", []):
-        name, alias = comparable(variation["name"]), comparable(variation["anv"])
-        # A later source can establish an alias, but cannot change a role already chosen
-        # for either spelling by an earlier source.
-        if preferred := roles.get(name) or roles.get(alias):
-            additions[name] = additions[alias] = preferred
-    for name, known_roles in additions.items():
-        roles.setdefault(name, known_roles)
-    aliases = {comparable(v["anv"]): comparable(v["name"]) for v in incoming.get("artist_variations", [])}
-    return _apply(base["artists"], roles, aliases), _apply(incoming["artists"], roles, aliases)
+    roles: dict[str, set[Role]] = {}
+    first: dict[str, Source] = {}
+    for claim in claims:
+        if claim.source == "files" or claim.role not in {"main", "guest", "composer", "conductor", "remixer"}:
+            continue
+        if claim.assumed and METASOURCES[claim.source].Scraper.states_credits:
+            continue
+        if first.setdefault(claim.name, claim.source) == claim.source:
+            roles.setdefault(claim.name, set()).add(claim.role)
+
+    mains = {name for name, role in kept if role == "main"}
+    plain = {c.name for c in claims if c.source == "files" and c.role == "main"}
+    plain -= {c.name for c in claims if c.source == "files" and c.role == "guest"}
+    corrected = {name for name in plain if name in roles and "main" not in roles[name]}
+    if not mains - corrected:
+        corrected.clear()
+
+    result = []
+    for claim in claims:
+        if claim.role is None or (claim.name, claim.role) not in kept:
+            continue
+        if claim.name in corrected and claim.role == "main":
+            # Keep the file claim for reporting a dispute when the preferred store states a guest.
+            if (
+                claim.source != "files"
+                or (claim.name, "guest") not in kept
+                or "guest" not in roles[claim.name]
+                or not METASOURCES[first[claim.name]].Scraper.states_credits
+            ):
+                continue
+            claim = msgspec.structs.replace(claim, assumed=True)
+        result.append(claim)
+    return result

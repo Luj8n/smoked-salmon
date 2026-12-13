@@ -1,22 +1,26 @@
 album = "Fritz Reiner, Chicago Symphony Orchestra, Vienna (Strauss, Weber)"
 why = "One conductor and orchestra, four composers on one album (COMPOSER per track). Qobuz lists only Reiner, as main-artist and conductor, and no orchestra."
 edition = "RCA Living Stereo hybrid SACD (Deezer 8298628, MusicBrainz 4d9f6650 with its three layers, Discogs 5831655); Qobuz w6xss4wpaqt9a, UPC 0886445157598, a later issue"
-known_wrong = ["MusicBrainz parse: 30 tracks, the hybrid SACD's three layers counted as three discs", "Qobuz parse: the album lists only Reiner (main-artist, conductor); the orchestra, a main-artist on some tracks only, becomes a guest; Reiner main, not conductor"]
+known_wrong = ["MusicBrainz parse: 30 tracks, the hybrid SACD's three layers counted as three discs", "Qobuz parse: the album lists only Reiner (main-artist, conductor); the orchestra, a main-artist on some tracks only, becomes a guest; Reiner main beside conductor", "Deezer parse: Reiner main beside conductor; MusicBrainz and Discogs parse: Reiner main, not conductor", "merge: Johann Strauss composer twice on his tracks, Qobuz's 'Johann Strauss II' beside Deezer's 'Johann Strauss, Jr.' (also Discogs' 'Johann Strauss Jr.')", "merge: ALBUMARTIST, the ARTISTS tag and the folder's {artists} read the mains only, so they leave out Reiner (conductor)", "merge-picard: 'Johann Strauss' a main on 1.1-1.3 and 1.7-1.10, from the Picard files' ARTIST, which names the composer first: MusicBrainz's credited name, a third spelling that matches neither of the composer credits ('Johann Strauss II', 'Johann Strauss, Jr.'), so the classical rule keeps him a main; Weber, Josef Strauss and Richard Strauss leave the mains"]
 files_from = "deezer"
+# The release Picard tags these files from: the SACD as 10 tracks on one disc (828767161525). No
+# release has the files' barcode (828767161556). stores.musicbrainz stays the entry listing its three layers as 30 tracks.
+picard_release = "c4b9f80d-d9cd-4a49-a1eb-9ec842d295a3"
 
 [sources]
 deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
-musicbrainz = "ws/2 release XML with salmon's includes, trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
 discogs = "the public API's release (no token), trimmed to what the parser reads"
-qobuz = "the API's album, credit fields only, in the API's shape, trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
 tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
 
 [right]
+not_main = ["Fritz Reiner"]
 performers = ["Chicago Symphony Orchestra", "Fritz Reiner"]
-how_we_know = "Deezer's contributors and Discogs agree on Fritz Reiner and the Chicago Symphony Orchestra"
+how_we_know = "Deezer's contributors and Discogs agree on Fritz Reiner and the Chicago Symphony Orchestra; Qobuz states Reiner conductor, which RED's guidance on classical credits as conductor, not main"
 
 [today.deezer]
-release = ["Fritz Reiner (main)", "Chicago Symphony Orchestra (main)"]
+release = ["Fritz Reiner (main)", "Fritz Reiner (conductor)", "Johann Strauss, Jr. (composer)", "Chicago Symphony Orchestra (main)", "Carl Maria von Weber (composer)", "Josef Strauss (composer)", "Richard Strauss (composer)"]
 tracks = 10
 
 [today.musicbrainz]
@@ -24,16 +28,22 @@ release = ["Chicago Symphony Orchestra (main)", "Fritz Reiner (main)"]
 tracks = 30
 
 [today.discogs]
-release = ["Chicago Symphony Orchestra (main)", "Johann Strauss Jr. (composer)", "Fritz Reiner (conductor)", "Carl Maria von Weber (composer)", "Josef Strauß (composer)", "Fritz Reiner (main)", "Fritz Reiner (arranger)", "Richard Strauss (composer)"]
+release = ["Chicago Symphony Orchestra (main)", "Johann Strauss Jr. (composer)", "Fritz Reiner (conductor)", "Carl Maria von Weber (composer)", "Josef Strauß (composer)", "Fritz Reiner (arranger)", "Richard Strauss (composer)"]
 tracks = 10
 
 [today.qobuz]
-release = ["Fritz Reiner (main)", "Chicago Symphony Orchestra (guest)"]
+release = ["Fritz Reiner (main)", "Fritz Reiner (conductor)", "Johann Strauss II (composer)", "Chicago Symphony Orchestra (guest)", "Carl Maria von Weber (composer)", "Josef Strauss (composer)", "Richard Strauss (composer)"]
 tracks = 10
 
 [today.merge]
-release = ["Fritz Reiner (main)", "Chicago Symphony Orchestra (main)", "Johann Strauss Jr. (composer)", "Fritz Reiner (conductor)", "Carl Maria von Weber (composer)", "Josef Strauß (composer)", "Fritz Reiner (arranger)", "Richard Strauss (composer)"]
+release = ["Fritz Reiner (conductor)", "Johann Strauss, Jr. (composer)", "Johann Strauss II (composer)", "Chicago Symphony Orchestra (main)", "Carl Maria von Weber (composer)", "Josef Strauss (composer)", "Richard Strauss (composer)", "Fritz Reiner (arranger)"]
 tracks = 10
+credits = ["1.1: Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer), Chicago Symphony Orchestra (main)", "1.2: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)", "1.3: Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer), Chicago Symphony Orchestra (main)", "1.4: Fritz Reiner (conductor), Carl Maria von Weber (composer), Chicago Symphony Orchestra (main), Johann Strauss, Jr. (composer)", "1.5: Fritz Reiner (conductor), Josef Strauss (composer), Chicago Symphony Orchestra (main), Johann Strauss, Jr. (composer)", "1.6: Fritz Reiner (conductor), Richard Strauss (composer), Chicago Symphony Orchestra (main), Johann Strauss, Jr. (composer), Fritz Reiner (arranger)", "1.7: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)", "1.8: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)", "1.9: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)", "1.10: Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)"]
+
+[today.merge-picard]
+release = ["Johann Strauss (main)", "Fritz Reiner (conductor)", "Johann Strauss, Jr. (composer)", "Johann Strauss II (composer)", "Chicago Symphony Orchestra (main)", "Carl Maria von Weber (composer)", "Josef Strauss (composer)", "Richard Strauss (composer)", "Fritz Reiner (arranger)"]
+tracks = 10
+credits = ["1.1: Johann Strauss (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer), Chicago Symphony Orchestra (main)", "1.2: Johann Strauss (main), Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)", "1.3: Johann Strauss (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer), Chicago Symphony Orchestra (main)", "1.4: Fritz Reiner (conductor), Carl Maria von Weber (composer), Chicago Symphony Orchestra (main), Johann Strauss, Jr. (composer)", "1.5: Fritz Reiner (conductor), Josef Strauss (composer), Chicago Symphony Orchestra (main), Johann Strauss, Jr. (composer)", "1.6: Fritz Reiner (conductor), Richard Strauss (composer), Chicago Symphony Orchestra (main), Johann Strauss, Jr. (composer), Fritz Reiner (arranger)", "1.7: Johann Strauss (main), Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)", "1.8: Johann Strauss (main), Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)", "1.9: Johann Strauss (main), Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)", "1.10: Johann Strauss (main), Chicago Symphony Orchestra (main), Fritz Reiner (conductor), Johann Strauss, Jr. (composer), Johann Strauss II (composer)"]
 
 # The files' tags.
 # Constructed from Deezer data, not copied from anyone's files: the case's own
@@ -140,7 +150,125 @@ album = ["Vienna"]
 albumartist = ["Fritz Reiner"]
 date = ["2006-02-07"]
 
-# What each store sent, trimmed to what salmon's parser reads.
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the MusicBrainz release recorded as `picard_release` (the
+# edition these files are), not from `stores.musicbrainz`, and not copied
+# from anyone's files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Morning Papers, op. 279"]
+artist = ["Johann Strauss"]
+artists = ["Johann Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Emperor Waltz, op. 437"]
+artist = ["Johann Strauss"]
+artists = ["Johann Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["On the Beautiful Blue Danube, op. 314"]
+artist = ["Johann Strauss"]
+artists = ["Johann Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Invitation to the Dance, op. 65"]
+artist = ["Carl Maria von Weber"]
+artists = ["Carl Maria von Weber"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Village Swallows, op. 164"]
+artist = ["Josef Strauss"]
+artists = ["Josef Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["Der Rosenkavalier: Waltzes"]
+artist = ["Richard Strauss"]
+artists = ["Richard Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Vienna Blood, op. 354"]
+artist = ["Johann Strauss"]
+artists = ["Johann Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Roses from the South, op. 388"]
+artist = ["Johann Strauss"]
+artists = ["Johann Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Treasure Waltz, op. 418"]
+artist = ["Johann Strauss"]
+artists = ["Johann Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+[[picard_track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Thunder and Lightning, op. 324"]
+artist = ["Johann Strauss"]
+artists = ["Johann Strauss"]
+album = ["Vienna"]
+albumartist = ["Chicago Symphony Orchestra, Fritz Reiner"]
+date = ["2006"]
+
+# What each store sent, trimmed as [sources] says.
 [stores]
 deezer = '''
 {
@@ -174,6 +302,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Johann Strauss, Jr."
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner"
     ]
@@ -192,6 +326,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Johann Strauss, Jr."
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner",
      "Chicago Symphony Orchestra"
@@ -210,6 +350,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Johann Strauss, Jr."
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner"
     ]
@@ -227,6 +373,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Carl Maria von Weber"
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner"
     ]
@@ -244,6 +396,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Josef Strauss"
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner"
     ]
@@ -261,6 +419,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Richard Strauss"
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner"
     ]
@@ -279,6 +443,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Johann Strauss, Jr."
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner",
      "Chicago Symphony Orchestra"
@@ -298,6 +468,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Johann Strauss, Jr."
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner",
      "Chicago Symphony Orchestra"
@@ -317,6 +493,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Johann Strauss, Jr."
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner",
      "Chicago Symphony Orchestra"
@@ -336,6 +518,12 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Johann Strauss, Jr."
+    ],
+    "conductor": [
+     "Fritz Reiner"
+    ],
     "main_artist": [
      "Fritz Reiner",
      "Chicago Symphony Orchestra"
@@ -350,10 +538,7 @@ deezer = '''
  ]
 }
 '''
-musicbrainz = '''
-<?xml version='1.0' encoding='utf-8'?>
-<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><release id="4d9f6650-b2f5-41f1-a536-a7bdabff85a0"><title>Vienna</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><release-group><title>Vienna</title><first-release-date>1995</first-release-date><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit><name-credit><artist><name>Carl Maria von Weber</name></artist></name-credit><name-credit><artist><name>Richard Strauss</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit></artist-credit></release-group><date>2006-02-07</date><release-event-list><release-event><date>2006-02-07</date></release-event></release-event-list><cover-art-archive><front>true</front></cover-art-archive><label-info-list><label-info><catalog-number>82876-71615-2</catalog-number><label><name>RCA Red Seal</name></label></label-info></label-info-list><medium-list><medium><position>1</position><track-list><track><position>1</position><number>1</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Morning Papers, op. 279</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>2</position><number>2</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Emperor Waltz, op. 437</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1996</first-release-date></recording></track><track><position>3</position><number>3</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>On the Beautiful Blue Danube, op. 314</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>4</position><number>4</number><artist-credit><name-credit><artist><name>Carl Maria von Weber</name></artist></name-credit></artist-credit><recording><title>Invitation to the Dance, op. 65</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>2006-02-07</first-release-date></recording></track><track><position>5</position><number>5</number><artist-credit><name-credit><artist><name>Josef Strauss</name></artist></name-credit></artist-credit><recording><title>Village Swallows, op. 164</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>6</position><number>6</number><artist-credit><name-credit><artist><name>Richard Strauss</name></artist></name-credit></artist-credit><recording><title>Der Rosenkavalier: Waltzes</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1997</first-release-date></recording></track><track><position>7</position><number>7</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Vienna Blood, op. 354</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>8</position><number>8</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Roses from the South, op. 388</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>9</position><number>9</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Treasure Waltz, op. 418</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>10</position><number>10</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Thunder and Lightning, op. 324</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track></track-list></medium><medium><position>2</position><track-list><track><position>1</position><number>1</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Morning Papers, op. 279</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>2</position><number>2</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Emperor Waltz, op. 437</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1996</first-release-date></recording></track><track><position>3</position><number>3</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>On the Beautiful Blue Danube, op. 314</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>4</position><number>4</number><artist-credit><name-credit><artist><name>Carl Maria von Weber</name></artist></name-credit></artist-credit><recording><title>Invitation to the Dance, op. 65</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>2006-02-07</first-release-date></recording></track><track><position>5</position><number>5</number><artist-credit><name-credit><artist><name>Josef Strauss</name></artist></name-credit></artist-credit><recording><title>Village Swallows, op. 164</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>6</position><number>6</number><artist-credit><name-credit><artist><name>Richard Strauss</name></artist></name-credit></artist-credit><recording><title>Der Rosenkavalier: Waltzes</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1997</first-release-date></recording></track><track><position>7</position><number>7</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Vienna Blood, op. 354</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>8</position><number>8</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Roses from the South, op. 388</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>9</position><number>9</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Treasure Waltz, op. 418</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>10</position><number>10</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Thunder and Lightning, op. 324</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track></track-list></medium><medium><position>3</position><track-list><track><position>1</position><number>1</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Morning Papers, op. 279</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>2</position><number>2</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Emperor Waltz, op. 437</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1996</first-release-date></recording></track><track><position>3</position><number>3</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>On the Beautiful Blue Danube, op. 314</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>4</position><number>4</number><artist-credit><name-credit><artist><name>Carl Maria von Weber</name></artist></name-credit></artist-credit><recording><title>Invitation to the Dance, op. 65</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>2006-02-07</first-release-date></recording></track><track><position>5</position><number>5</number><artist-credit><name-credit><artist><name>Josef Strauss</name></artist></name-credit></artist-credit><recording><title>Village Swallows, op. 164</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>6</position><number>6</number><artist-credit><name-credit><artist><name>Richard Strauss</name></artist></name-credit></artist-credit><recording><title>Der Rosenkavalier: Waltzes</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1997</first-release-date></recording></track><track><position>7</position><number>7</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Vienna Blood, op. 354</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>8</position><number>8</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Roses from the South, op. 388</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>9</position><number>9</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Treasure Waltz, op. 418</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track><track><position>10</position><number>10</number><artist-credit><name-credit><name>Johann Strauss, Jr.</name><artist><name>Johann Strauss</name></artist></name-credit></artist-credit><recording><title>Thunder and Lightning, op. 324</title><artist-credit><name-credit><artist><name>Chicago Symphony Orchestra</name></artist></name-credit><name-credit><artist><name>Fritz Reiner</name></artist></name-credit></artist-credit><first-release-date>1985</first-release-date></recording></track></track-list></medium></medium-list></release></metadata>
-'''
+musicbrainz = "4d9f6650-b2f5-41f1-a536-a7bdabff85a0"
 discogs = '''
 {
  "id": 5831655,
@@ -614,8 +799,17 @@ qobuz = '''
  "artist": {
   "name": "Fritz Reiner"
  },
+ "artists": [
+  {
+   "name": "Fritz Reiner",
+   "roles": [
+    "main-artist",
+    "conductor"
+   ]
+  }
+ ],
  "genres_list": [
-  "Classical"
+  "Classique"
  ],
  "image": {
   "large": "https://example.invalid/cover.jpg"
@@ -625,52 +819,112 @@ qobuz = '''
    {
     "title": "Morning Papers, Op. 279",
     "track_number": 1,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator",
+    "composer": {
+     "name": "Johann Strauss II"
+    }
    },
    {
     "title": "Emperor Waltz, Op. 437",
     "track_number": 2,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer",
+    "composer": {
+     "name": "Johann Strauss II"
+    }
    },
    {
     "title": "On the Beautiful Blue Danube, Op. 314",
     "track_number": 3,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator",
+    "composer": {
+     "name": "Johann Strauss II"
+    }
    },
    {
     "title": "Invitation to the Dance, Op. 65",
     "track_number": 4,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, AssociatedPerformer - Carl Maria Von Weber, Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, AssociatedPerformer - Carl Maria Von Weber, Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator",
+    "composer": {
+     "name": "Carl Maria von Weber"
+    }
    },
    {
     "title": "Village Swallows, Op. 164",
     "track_number": 5,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, AssociatedPerformer - Josef Strauss, Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, AssociatedPerformer - Josef Strauss, Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator",
+    "composer": {
+     "name": "Josef Strauss"
+    }
    },
    {
     "title": "Der Rosenkavalier, Op. 59",
     "track_number": 6,
-    "performers": "Fritz Reiner, MainArtist, Conductor, Arranger - Chicago Symphony Orchestra, AssociatedPerformer - Richard Strauss, Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor, Arranger - Chicago Symphony Orchestra, AssociatedPerformer - Richard Strauss, Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer - Tim Schumacher, Coordinator",
+    "composer": {
+     "name": "Richard Strauss"
+    }
    },
    {
     "title": "Vienna Blood, Op. 354",
     "track_number": 7,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer",
+    "composer": {
+     "name": "Johann Strauss II"
+    }
    },
    {
     "title": "Roses from the South, Op. 388",
     "track_number": 8,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer",
+    "composer": {
+     "name": "Johann Strauss II"
+    }
    },
    {
     "title": "The Gypsy Baron: Treasure Waltz, Op. 418",
     "track_number": 9,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer",
+    "composer": {
+     "name": "Johann Strauss II"
+    }
    },
    {
     "title": "Thunder and Lightning, Op. 324",
     "track_number": 10,
-    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer"
+    "performer": {
+     "name": "Fritz Reiner"
+    },
+    "performers": "Fritz Reiner, MainArtist, Conductor - Chicago Symphony Orchestra, MainArtist, AssociatedPerformer - Johann Strauss, Jr., Composer - Richard Mohr, Producer - Lewis Layton, Recording Engineer - Mark Donahue, Mastering Engineer - Dirk Sobotka, Re-Mastering Engineer - John Newton, Re-Mastering Supervisor - Daniel Guss, Reissue Producer",
+    "composer": {
+     "name": "Johann Strauss II"
+    }
    }
   ]
  }

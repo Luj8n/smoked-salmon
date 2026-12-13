@@ -6,13 +6,19 @@ The fixtures' README says how to read a case, add one and update `today`.
 
 Stages, each recorded as the release's artists ("name (role)") and its track count:
 - <store>: `Scraper().scrape_release(url)`, its fetch replaced by the stored response.
+- <store>-alone: that scrape used alone, as `salmon meta` and the web lookup use it (`run_metadata`: `decide_alone`).
+  Recorded only where it differs from the <store> stage; where not recorded, it must equal it.
 - merge: every store's parse through `_combine_scraped` over the files' release data (`construct_rls_data` on the
   tags), with the files' own store as the chosen URL, then `remove_various_artists`: `salmon up` with every source.
+  Also each track's credits, as "disc.track: name (role), ...", so a change on one track is seen.
 - output, output-guests-in-title (a case with `output = true`, and the constructed title cases): what is written
   from the merge, with cfg.upload.formatting.guests_in_track_title off and on: ALBUMARTIST, and per track
   "ARTIST | TITLE", with "| REMIXER ..." when one is written.
 - output-salmon-tags (a case with `[salmon_tags]`): the output stage over the same merge with the files' ARTIST and
   TITLE as salmon itself writes them, a control for the shape of the case's tags.
+- merge-picard, output-picard (a case with `[[picard_track]]`; output-picard only with `output = true`): the merge,
+  and the output with guests_in_track_title off, over the Picard-tagged files instead of `[[track]]`. Recorded only
+  where they differ from merge and output; where not recorded, they must equal them.
 """
 
 import asyncio
@@ -25,13 +31,12 @@ from pathlib import Path
 from typing import Any
 
 import msgspec
-import musicbrainzngs
 import pytest
 from bs4 import BeautifulSoup
-from musicbrainzngs import mbxml
 from mutagen.flac import FLAC, VCFLACDict
 
 from salmon import cfg
+from salmon.tagger.combine import decide_alone
 from salmon.tagger.metadata import _combine_scraped, remove_various_artists
 from salmon.tagger.pre_data import construct_rls_data
 from salmon.tagger.retagger import (
@@ -42,9 +47,11 @@ from salmon.tagger.retagger import (
     metadata_to_track_list,
 )
 from salmon.tagger.sources import METASOURCES
-from salmon.tagger.tagfile import TagFile
+from salmon.tagger.tagfile import TAG_FIELDS, TagFile
 
 CASES = Path(__file__).parent / "fixtures" / "artist_credits"
+MUSICBRAINZ = Path(__file__).parent / "fixtures" / "stores" / "musicbrainz"
+MBID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 # Each store's name in METASOURCES, what the merge keys on.
 STORES = {
     "deezer": "Deezer",
@@ -57,6 +64,11 @@ STORES = {
 OUTPUTS = {"output": False, "output-guests-in-title": True}
 # The control stage: the output, guests_in_track_title off, from files in salmon's own ARTIST and TITLE shape.
 CONTROL = "output-salmon-tags"
+# The stages over the Picard-tagged files, each with the stage over the Deezer-shaped files it is recorded apart from
+# only where the two differ.
+PICARD = {"merge-picard": "merge", "output-picard": "output"}
+# A store's stage for its scrape used alone, recorded apart from the store's stage only where the two differ.
+ALONE = "-alone"
 
 
 def _record(case: Path) -> dict[str, Any]:
@@ -75,7 +87,39 @@ def _stages(record: dict[str, Any]) -> list[str]:
     if record.get("constructed"):
         return list(OUTPUTS)
     control = [CONTROL] if "salmon_tags" in record else []
-    return [*_stores(record), "merge", *(OUTPUTS if record.get("output") else []), *control]
+    picard = [s for s in PICARD if "picard_track" in record and (s == "merge-picard" or record.get("output"))]
+    stores = [stage for store in _stores(record) for stage in (store, store + ALONE)]
+    return [*stores, "merge", *(OUTPUTS if record.get("output") else []), *control, *picard]
+
+
+def _apart_from(stage: str) -> str | None:
+    """The stage this one is recorded apart from only where the two differ, or None: a Picard stage's Deezer-shaped
+    stage, an alone stage's store."""
+    return PICARD.get(stage) or (stage.removesuffix(ALONE) if stage.endswith(ALONE) else None)
+
+
+def apart_today(today: dict[str, Any], stage: str) -> dict[str, Any]:
+    """A stage's recorded value, or that of the stage it is recorded apart from when the two are the same."""
+    other = _apart_from(stage)
+    assert other is not None, stage
+    return today.get(stage, today[other])
+
+
+def _update_message(case_name: str, stage: str, got: dict[str, Any]) -> str:
+    shown = "\n".join(f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in got.items())
+    return f"today changed: if the change is meant, set [today.{stage}] in {case_name} to:\n{shown}"
+
+
+def apart_verdict(
+    case_name: str, stage: str, got: dict[str, Any], other: dict[str, Any], today: dict[str, Any]
+) -> str | None:
+    """Why a stage recorded apart fails, or None: it is recorded only where it differs from the stage it is apart
+    from, as `other` (that stage's value in the same run, not its record, so a fix that moves both alike asks for
+    nothing here)."""
+    if got == other:
+        same = f"[today.{stage}] is the same as [today.{_apart_from(stage)}]: remove [today.{stage}] from {case_name}"
+        return same if stage in today else None
+    return _update_message(case_name, stage, got) if got != today.get(stage) else None
 
 
 async def _returning(value: Any) -> Any:
@@ -87,9 +131,8 @@ def parse(record: dict[str, Any], store: str, monkeypatch: pytest.MonkeyPatch) -
     sent = record["stores"][store]
     scraper: Any = METASOURCES[STORES[store]].Scraper()
     if store == "musicbrainz":
-        data = mbxml.parse_message(sent.encode("utf-8"))["release"]
+        data = json.loads((MUSICBRAINZ / "release" / f"{sent}.json").read_text(encoding="utf-8"))
         url = f"https://musicbrainz.org/release/{data['id']}"
-        monkeypatch.setattr(musicbrainzngs, "get_image_list", lambda *a, **k: {"images": []})
     elif store == "bandcamp":
         data, url = BeautifulSoup(sent, "lxml"), record["bandcamp_url"]
     else:
@@ -99,6 +142,12 @@ def parse(record: dict[str, Any], store: str, monkeypatch: pytest.MonkeyPatch) -
     fetch = "fetch_page" if store == "bandcamp" else "fetch_data"
     monkeypatch.setattr(scraper, fetch, lambda *a, **k: _returning(data))
     return asyncio.run(scraper.scrape_release(url))
+
+
+def alone(scraped: dict[str, Any], store: str) -> dict[str, Any]:
+    """A store's scrape used alone, decided as `run_metadata` decides it for `salmon meta` and the web lookup."""
+    decide_alone(scraped, STORES[store])
+    return scraped
 
 
 def _flac(tags: dict[str, list[str]]) -> TagFile:
@@ -163,9 +212,16 @@ def written(meta: dict[str, Any], guests_in_title: bool, monkeypatch: pytest.Mon
     return {"albumartist": _generate_album_artist(meta["artists"]), "tracks": lines}
 
 
-def summary(meta: dict[str, Any]) -> dict[str, Any]:
+def summary(meta: dict[str, Any], per_track: bool = False) -> dict[str, Any]:
     tracks = sum(len(disc) for disc in meta["tracks"].values())
-    return {"release": [f"{name} ({role})" for name, role in meta["artists"]], "tracks": tracks}
+    got = {"release": [f"{name} ({role})" for name, role in meta["artists"]], "tracks": tracks}
+    if per_track:
+        got["credits"] = [
+            f"{d}.{t}: " + ", ".join(f"{name} ({role})" for name, role in track["artists"])
+            for d, disc in sorted(meta["tracks"].items(), key=lambda item: int(item[0]))
+            for t, track in sorted(disc.items(), key=lambda item: int(item[0]))
+        ]
+    return got
 
 
 def judge(right: dict[str, Any], today: dict[str, Any]) -> list[str] | None:
@@ -237,27 +293,143 @@ def _params() -> list[Any]:
 @pytest.mark.parametrize(("case", "stage"), _params())
 def test_today(case: Path, stage: str, monkeypatch: pytest.MonkeyPatch) -> None:
     record = _record(case)
+    if stage in PICARD:
+        picard, deezer = (
+            summary(meta, per_track=True) if stage == "merge-picard" else written(meta, False, monkeypatch)
+            for meta in (merge(record, monkeypatch, record["picard_track"]), merge(record, monkeypatch))
+        )
+        verdict = apart_verdict(case.name, stage, picard, deezer, record["today"])
+        assert verdict is None, verdict
+        return
+    if stage.endswith(ALONE):
+        store = stage.removesuffix(ALONE)
+        scraped = parse(record, store, monkeypatch)
+        got = summary(alone(copy.deepcopy(scraped), store))
+        verdict = apart_verdict(case.name, stage, got, summary(scraped), record["today"])
+        assert verdict is None, verdict
+        return
     if stage == CONTROL:
         got = written(merge(record, monkeypatch, salmon_tagged(record)), False, monkeypatch)
     elif stage in OUTPUTS:
         meta = constructed(record) if record.get("constructed") else merge(record, monkeypatch)
         got = written(meta, OUTPUTS[stage], monkeypatch)
+    elif stage == "merge":
+        got = summary(merge(record, monkeypatch), per_track=True)
     else:
-        got = summary(merge(record, monkeypatch) if stage == "merge" else parse(record, stage, monkeypatch))
-    want = record["today"].get(stage)
-    shown = "\n".join(f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in got.items())
-    update = f"today changed: if the change is meant, set [today.{stage}] in {case.name} to:\n{shown}"
-    assert got == want, update
+        got = summary(parse(record, stage, monkeypatch))
     if stage in record.get("verified_stages", []):
         assert judge(record["right"], got) == [], f"{case.name}/{stage} regressed against its settled right"
+    assert got == record["today"].get(stage), _update_message(case.name, stage, got)
+
+
+def test_musicbrainz_keeps_the_performers_credited_on_chung_and_rattles_release(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The recording names its performers but gives no conductor role. Check the names independently of that role."""
+    record = _record(CASES / "chung-rattle-beethoven-brahms.toml")
+    got = summary(parse(record, "musicbrainz", monkeypatch))
+    assert judge({"performers": record["right"]["performers"]}, got) == []
 
 
 def test_each_case_records_exactly_the_stages_it_runs() -> None:
-    """A [today] entry for a stage no longer run would be counted by the scoreboard but enforced by nothing."""
+    """A [today] entry for a stage no longer run would be counted by the scoreboard but enforced by nothing.
+
+    A Picard or alone stage is recorded only where it differs from the stage it is apart from, so it may be absent."""
     for case in _cases():
         record = _record(case)
-        assert set(record["today"]) == set(_stages(record)), case.name
-        assert set(record.get("verified_stages", [])) <= set(_stages(record)), case.name
+        stages = set(_stages(record))
+        assert set(record.get("verified_stages", [])) <= stages, case.name
+        assert {s for s in stages if _apart_from(s) is None} <= set(record["today"]) <= stages, case.name
+
+
+def test_each_musicbrainz_case_names_a_recorded_release() -> None:
+    """A case holds its MusicBrainz release by MBID; the answer itself is in the shared recordings."""
+    for case in _cases():
+        mbid = _record(case).get("stores", {}).get("musicbrainz")
+        if mbid is None:
+            continue
+        assert MBID.fullmatch(mbid), case.name
+        assert (MUSICBRAINZ / "release" / f"{mbid}.json").is_file(), case.name
+
+
+def test_each_picard_track_block_has_its_musicbrainz_releases_tracks() -> None:
+    """A [[picard_track]] block holds only tags salmon reads, as many as the recorded release's tracks, one file each.
+
+    The release is `picard_release` where the files are another edition from `stores.musicbrainz`.
+    Its structure only: the values are not checked against the release, nor which cases have a block."""
+    cases = [(case, record) for case in _cases() if "picard_track" in (record := _record(case))]
+    read = {*TAG_FIELDS["FLAC"].values(), "file"}
+    for case, record in cases:
+        mbid = record.get("picard_release", record["stores"].get("musicbrainz"))
+        recorded = MUSICBRAINZ / "release" / f"{mbid}.json"
+        release = json.loads(recorded.read_text(encoding="utf-8"))
+        tracks = record["picard_track"]
+        assert len(tracks) == sum(len(medium["tracks"]) for medium in release["media"]), case.name
+        assert all(set(track) <= read for track in tracks), case.name
+        built = files(tracks)
+        assert sum(len(disc) for disc in built["tracks"].values()) == len(tracks), case.name
+
+
+def test_picard_stages_run_only_where_there_are_picard_files() -> None:
+    plain = {"stores": {"deezer": "{}"}, "today": {}}
+    assert "merge-picard" not in _stages(plain)
+    picard = {**plain, "picard_track": [{}]}
+    assert _stages(picard)[-1:] == ["merge-picard"]
+    assert _stages({**picard, "output": True})[-2:] == ["merge-picard", "output-picard"]
+    assert _stages({"constructed": True, "picard_track": [{}]}) == list(OUTPUTS)
+
+
+def test_a_picard_stage_is_recorded_only_where_it_differs() -> None:
+    """Judged against the Deezer stage as it comes out in the same run, so a fix's first run gives the right advice."""
+    a, b, c = {"tracks": 1}, {"tracks": 2}, {"tracks": 3}
+
+    def verdict(got: dict[str, Any], deezer: dict[str, Any], today: dict[str, Any]) -> str:
+        return str(apart_verdict("case.toml", "merge-picard", got, deezer, today))
+
+    assert verdict(a, a, {"merge": a}) == "None"
+    assert "set [today.merge-picard]" in verdict(b, a, {"merge": a})
+    assert "remove [today.merge-picard]" in verdict(a, a, {"merge": a, "merge-picard": a})
+    assert verdict(b, a, {"merge": a, "merge-picard": b}) == "None"
+    assert "set [today.merge-picard]" in verdict(a, b, {"merge": b, "merge-picard": b})
+    # A fix moves both shapes alike before [today.merge] is updated: nothing to record for Picard.
+    assert verdict(c, c, {"merge": a}) == "None"
+    assert "remove [today.merge-picard]" in verdict(c, c, {"merge": a, "merge-picard": b})
+    # A fix moves only the Deezer shape: Picard's unchanged result is recorded in the same run.
+    assert "set [today.merge-picard]" in verdict(a, c, {"merge": a})
+
+
+def test_the_scoreboard_judges_every_picard_case() -> None:
+    stages = ("deezer", "merge", "output-salmon-tags", "merge-picard", "output-picard")
+    assert [_group(s) for s in stages] == [
+        "parse and merge",
+        "parse and merge",
+        "output",
+        "picard merge",
+        "picard output",
+    ]
+    today = {"merge": {"m": 1}, "output": {"o": 1}, "output-guests-in-title": {"g": 1}}
+    judged = _judged({"stores": {}, "picard_track": [{}], "output": True, "today": today})
+    assert judged["merge-picard"] == {"m": 1}
+    assert judged["output-picard"] == {"o": 1}
+
+
+def test_a_store_alone_stage_runs_beside_each_store() -> None:
+    record = {"stores": {"deezer": "{}", "qobuz": "{}"}, "today": {}}
+    assert _stages(record) == ["deezer", "deezer-alone", "qobuz", "qobuz-alone", "merge"]
+    assert _stages({"constructed": True, "stores": {"deezer": "{}"}}) == list(OUTPUTS)
+
+
+def test_an_alone_stage_is_recorded_only_where_it_differs_from_its_store() -> None:
+    a, b = {"tracks": 1}, {"tracks": 2}
+    assert apart_verdict("case.toml", "deezer-alone", a, a, {"deezer": a}) is None
+    assert "remove [today.deezer-alone]" in str(apart_verdict("case.toml", "deezer-alone", a, a, {"deezer-alone": a}))
+    assert "set [today.deezer-alone]" in str(apart_verdict("case.toml", "deezer-alone", b, a, {"deezer": a}))
+
+
+def test_the_scoreboard_judges_an_unrecorded_alone_stage_as_its_store() -> None:
+    assert _group("deezer-alone") == "alone"
+    judged = _judged({"stores": {"deezer": "{}"}, "today": {"deezer": {"d": 1}, "merge": {"m": 1}}})
+    assert judged["deezer-alone"] == {"d": 1}
 
 
 def test_a_name_holding_a_separator_is_judged_whole() -> None:
@@ -268,18 +440,36 @@ def test_a_name_holding_a_separator_is_judged_whole() -> None:
     assert judge(right, guest_as_main) == ["a never-main name in a track's ARTIST"]
 
 
+def _group(stage: str) -> str:
+    """The scoreboard's tally a stage counts in."""
+    if stage in PICARD:
+        return f"picard {PICARD[stage]}"
+    if stage.endswith(ALONE):
+        return "alone"
+    return "output" if stage.startswith("output") else "parse and merge"
+
+
+def _judged(record: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Each stage the case runs and its value today, a stage recorded apart as recorded or as the stage it equals."""
+    today = record["today"]
+    return {stage: apart_today(today, stage) if _apart_from(stage) else today[stage] for stage in _stages(record)}
+
+
 def test_scoreboard() -> None:
     """Today against right, per case and stage, grouped by what is wrong. Printed, never failing on wrongness.
 
-    The output stages are counted apart from the parse and merge stages: an output mostly repeats its merge."""
+    The output stages are counted apart from the parse and merge stages: an output mostly repeats its merge. The
+    alone and Picard stages are counted apart again, every one whether recorded or not."""
     lines, kinds = [], Counter()
-    tallies = {"parse and merge": [0, 0], "output": [0, 0]}  # right, judged
+    tallies = {
+        group: [0, 0] for group in ("parse and merge", "alone", "output", "picard merge", "picard output")
+    }  # right, judged
     for case in _cases():
         record = _record(case)
-        verdicts = {stage: judge(record["right"], today) for stage, today in record["today"].items()}
+        verdicts = {stage: judge(record["right"], today) for stage, today in _judged(record).items()}
         for stage, wrong in verdicts.items():
             if wrong is not None:
-                tally = tallies["output" if stage.startswith("output") else "parse and merge"]
+                tally = tallies[_group(stage)]
                 tally[0] += not wrong
                 tally[1] += 1
                 kinds.update(wrong)

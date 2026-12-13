@@ -3,8 +3,13 @@ from collections import defaultdict
 from html import unescape
 
 from salmon.common import RE_FEAT, parse_copyright, re_split
+from salmon.common.credits import EXTRA_ROLES
+from salmon.common.strings import guests_from_title, unbracketed
 from salmon.sources import DeezerBase
-from salmon.tagger.sources.base import MetadataMixin, label_names_a_main_artist
+from salmon.tagger.sources.base import MetadataMixin, add_track, is_classical_release, label_names_a_main_artist
+
+# The roles Deezer gives under their own contributor key, read where EXTRA_ROLES asks.
+ROLE_KEYS = ("conductor", "composer")
 
 RECORD_TYPES = {
     "album": "Album",
@@ -14,6 +19,8 @@ RECORD_TYPES = {
 
 
 class Scraper(DeezerBase, MetadataMixin):
+    states_credits = True
+
     def parse_release_title(self, soup):
         return RE_FEAT.sub("", soup["title"])
 
@@ -48,12 +55,18 @@ class Scraper(DeezerBase, MetadataMixin):
 
     async def parse_tracks(self, soup):
         tracks = defaultdict(dict)
+        extra = EXTRA_ROLES["classical"] if is_classical_release(self.parse_genres(soup)) else frozenset()
         for track in soup["tracklist"]:
-            tracks[str(track["DISK_NUMBER"])][str(track["TRACK_NUMBER"])] = self.generate_track(
+            artists, guessed = self.parse_artists(
+                track["SNG_CONTRIBUTORS"], track["ARTISTS"], track["SNG_TITLE"], extra
+            )
+            new_track = self.generate_track(
                 trackno=track["TRACK_NUMBER"],
                 discno=track["DISK_NUMBER"],
-                artists=self.parse_artists(track["SNG_CONTRIBUTORS"], track["ARTISTS"], track["SNG_TITLE"]),
-                title=self.parse_title(track["SNG_TITLE"], track.get("VERSION", None)),
+                artists=artists,
+                credited_remixers=[name for name, role in artists if role == "remixer"],
+                title=track["SNG_TITLE"],
+                version=unbracketed(track.get("VERSION")),
                 isrc=track["ISRC"],
                 explicit=track["EXPLICIT_LYRICS"],
                 stream_id=track["SNG_ID"],
@@ -62,6 +75,8 @@ class Scraper(DeezerBase, MetadataMixin):
                 lossless=True,
                 mp3_320=True,
             )
+            new_track["assumed_artists"] = guessed
+            add_track(tracks, str(track["DISK_NUMBER"]), str(track["TRACK_NUMBER"]), new_track)
         return dict(tracks)
 
     def process_label(self, data):
@@ -71,31 +86,44 @@ class Scraper(DeezerBase, MetadataMixin):
             return "Self-Released"
         return data["label"]
 
-    def parse_artists(self, artists, default_artists, title):
-        """
-        Iterate over all artists and roles, returning a compliant list of
-        artist tuples.
-        """
-        result = []
-
-        feat = RE_FEAT.search(title)
-        if feat:
-            for artist in re_split(feat[1]):
-                result.append((unescape(artist), "guest"))
-
-        if artists and any(artists.get(role) for role in ("mainartist", "main_artist", "featuredartist", "featuring")):
-            for a in artists.get("mainartist", []) + artists.get("main_artist", []):
-                credit = (unescape(a), "main")
-                if credit not in result:
-                    result.append(credit)
-            for a in artists.get("featuredartist", []) + artists.get("featuring", []):
-                credit = (unescape(a), "guest")
-                if credit not in result:
-                    result.append(credit)
+    def parse_artists(self, artists, default_artists, title, extra=frozenset()):
+        """The track's credits as Deezer states them, then those salmon only guessed: the guests read from the title
+        that Deezer doesn't state as featuring, and the track's ARTISTS given as mains when it has no contributors.
+        The roles in `extra` (a classical release's conductor and composer: EXTRA_ROLES) are read under their keys."""
+        # Each contributor and track artist is one Deezer artist, so its name stays whole ("Earth, Wind & Fire").
+        if artists:
+            mains = [unescape(name.strip()) for name in artists.get("mainartist", []) + artists.get("main_artist", [])]
+            featured = [
+                unescape(name.strip()) for name in artists.get("featuredartist", []) + artists.get("featuring", [])
+            ]
+            remixers = [unescape(name.strip()) for name in artists.get("remixer", [])]
+            roles = [
+                (role, [unescape(name.strip()) for name in artists.get(role, [])])
+                for role in ROLE_KEYS
+                if role in extra
+            ]
         else:
-            for artist in default_artists:
-                credit = (unescape(artist["ART_NAME"]), "main")
-                if credit not in result:
-                    result.append(credit)
+            mains, featured, remixers = [], [], []
+            roles = []
+        fallback = not (mains or featured or remixers)
+        if fallback:
+            mains = [unescape(artist["ART_NAME"].strip()) for artist in default_artists]
+        result = []
+        for role, names in (("main", mains), ("guest", featured), ("remixer", remixers), *roles):
+            for name in names:
+                if name and (name, role) not in result:
+                    result.append((name, role))
 
-        return result
+        # The title's featured credit lists several names in one string, so it is split. When it names every part
+        # of a name a contributor gives whole ("feat. Earth, Wind & Fire"), those parts are that name, not guests.
+        # The rest come after what Deezer states: the merge keeps a name where it was first claimed.
+        guests = list(dict.fromkeys(guests_from_title(title)))
+        covered = set()
+        for name in mains + featured:
+            parts = [unescape(part) for part in re_split(name)]
+            if len(parts) > 1 and all(part in guests for part in parts):
+                covered.update(parts)
+        guessed = [(guest, "guest") for guest in guests if guest not in covered and guest not in featured]
+        if fallback:
+            guessed = [(name, role) for name, role in result if role == "main"] + guessed
+        return result + [credit for credit in guessed if credit not in result], guessed

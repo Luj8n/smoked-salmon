@@ -96,7 +96,7 @@ def test_empty_search_results_are_valid():
 
 
 def test_api_failure_is_reported():
-    with pytest.raises(ScrapeError, match="Status code 429"):
+    with pytest.raises(ScrapeError, match="Bandcamp: HTTP 429"):
         anyio.run(search_with_response, {}, 5, 429)
 
 

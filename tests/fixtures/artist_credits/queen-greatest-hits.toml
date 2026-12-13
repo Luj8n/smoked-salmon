@@ -1,5 +1,5 @@
 album = "Queen, Greatest Hits"
-why = "A one-artist compilation (#971 item 1): the release artist is the band, not 'Various'. Discogs' main release is the US edition with another tracklist, and its parse loses Queen as an artist."
+why = "A one-artist compilation (#971 item 1): the release artist is the band, not 'Various'. Discogs' main release is the US edition with another tracklist."
 edition = "EMI 2011 remaster, 17 tracks (Deezer 1007459321 = MusicBrainz b524d296 by barcode); Discogs 1158595 is master 78096's main release: the 1992 Hollywood Records US CD, a different tracklist"
 known_wrong = []
 verified_stages = ["discogs"]
@@ -7,9 +7,9 @@ files_from = "deezer"
 
 [sources]
 deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
-musicbrainz = "ws/2 release XML with salmon's includes, trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
 discogs = "the public API's release (no token), trimmed to what the parser reads"
-qobuz = "the API's album, credit fields only, in the API's shape, trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
 tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
 
 [right]
@@ -35,6 +35,7 @@ tracks = 17
 [today.merge]
 release = ["Queen (main)", "Queen (producer)", "Mack (producer)", "Roy Thomas Baker (producer)"]
 tracks = 17
+credits = ["1.1: Queen (main), Mack (producer), Queen (producer)", "1.2: Queen (main), Mack (producer), Queen (producer)", "1.3: Queen (main), Queen (producer), Roy Thomas Baker (producer)", "1.4: Queen (main), Queen (producer), Roy Thomas Baker (producer)", "1.5: Queen (main), Queen (producer), Roy Thomas Baker (producer)", "1.6: Queen (main), Queen (producer), Roy Thomas Baker (producer)", "1.7: Queen (main), Queen (producer), Roy Thomas Baker (producer)", "1.8: Queen (main), Mack (producer), Queen (producer)", "1.9: Queen (main), Mack (producer), Queen (producer)", "1.10: Queen (main), Queen (producer)", "1.11: Queen (main), Queen (producer), Roy Thomas Baker (producer)", "1.12: Queen (main), Queen (producer)", "1.13: Queen (main), Mack (producer), Queen (producer)", "1.14: Queen (main), Mack (producer), Queen (producer)", "1.15: Queen (main), Queen (producer), Roy Thomas Baker (producer)", "1.16: Queen (main), Queen (producer)", "1.17: Queen (main), Queen (producer)"]
 
 # The files' tags.
 # Constructed from Deezer data, not copied from anyone's files: the case's own
@@ -211,7 +212,201 @@ album = ["Greatest Hits"]
 albumartist = ["Queen"]
 date = ["2011-01-01"]
 
-# What each store sent, trimmed to what salmon's parser reads.
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the case's MusicBrainz recording, not copied from anyone's
+# files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Bohemian Rhapsody"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Another One Bites the Dust"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Killer Queen"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Fat Bottomed Girls"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Bicycle Race"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["You’re My Best Friend"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Don’t Stop Me Now"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Save Me"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Crazy Little Thing Called Love"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Somebody to Love"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["Now I’m Here"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "12.flac"
+tracknumber = ["12"]
+discnumber = ["1"]
+title = ["Good Old‐Fashioned Lover Boy"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "13.flac"
+tracknumber = ["13"]
+discnumber = ["1"]
+title = ["Play the Game"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "14.flac"
+tracknumber = ["14"]
+discnumber = ["1"]
+title = ["Flash"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "15.flac"
+tracknumber = ["15"]
+discnumber = ["1"]
+title = ["Seven Seas of Rhye"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "16.flac"
+tracknumber = ["16"]
+discnumber = ["1"]
+title = ["We Will Rock You"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+[[picard_track]]
+file = "17.flac"
+tracknumber = ["17"]
+discnumber = ["1"]
+title = ["We Are the Champions"]
+artist = ["Queen"]
+artists = ["Queen"]
+album = ["Greatest Hits"]
+albumartist = ["Queen"]
+date = ["2014"]
+
+# What each store sent, trimmed as [sources] says.
 [stores]
 deezer = '''
 {
@@ -522,10 +717,7 @@ deezer = '''
  ]
 }
 '''
-musicbrainz = '''
-<?xml version='1.0' encoding='utf-8'?>
-<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><release id="b524d296-a518-4570-9894-f3e03310199d"><title>Greatest Hits</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><release-group type="Compilation"><title>Greatest Hits</title><first-release-date>1981-11-03</first-release-date><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit></release-group><date>2014</date><release-event-list><release-event><date>2014</date></release-event></release-event-list><cover-art-archive><front>true</front></cover-art-archive><label-info-list><label-info><label><name>EMI</name></label></label-info></label-info-list><medium-list><medium><position>1</position><track-list><track><position>1</position><number>1</number><recording><title>Bohemian Rhapsody</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1975-11-21</first-release-date></recording></track><track><position>2</position><number>2</number><recording><title>Another One Bites the Dust</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1980-06-24</first-release-date></recording></track><track><position>3</position><number>3</number><recording><title>Killer Queen</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1974-10</first-release-date></recording></track><track><position>4</position><number>4</number><recording><title>Fat Bottomed Girls</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1978-10-13</first-release-date></recording></track><track><position>5</position><number>5</number><recording><title>Bicycle Race</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1978-10-13</first-release-date></recording></track><track><position>6</position><number>6</number><recording><title>You’re My Best Friend</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1975-11-21</first-release-date></recording></track><track><position>7</position><number>7</number><recording><title>Don’t Stop Me Now</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1978-11-10</first-release-date></recording></track><track><position>8</position><number>8</number><recording><title>Save Me</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1980-01-25</first-release-date></recording></track><track><position>9</position><number>9</number><recording><title>Crazy Little Thing Called Love</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1979-10-05</first-release-date></recording></track><track><position>10</position><number>10</number><recording><title>Somebody to Love</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1976-11</first-release-date></recording></track><track><position>11</position><number>11</number><recording><title>Now I’m Here</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1974-11-01</first-release-date></recording></track><track><position>12</position><number>12</number><recording><title>Good Old‐Fashioned Lover Boy</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1976-12-10</first-release-date></recording></track><track><position>13</position><number>13</number><recording><title>Play the Game</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1980-05</first-release-date></recording></track><track><position>14</position><number>14</number><recording><title>Flash</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1980</first-release-date></recording></track><track><position>15</position><number>15</number><recording><title>Seven Seas of Rhye</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1974-02-23</first-release-date></recording></track><track><position>16</position><number>16</number><recording><title>We Will Rock You</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1977-10-28</first-release-date></recording></track><track><position>17</position><number>17</number><recording><title>We Are the Champions</title><artist-credit><name-credit><artist><name>Queen</name></artist></name-credit></artist-credit><first-release-date>1977-10-28</first-release-date></recording></track></track-list></medium></medium-list></release></metadata>
-'''
+musicbrainz = "b524d296-a518-4570-9894-f3e03310199d"
 discogs = '''
 {
  "id": 1158595,
@@ -1007,8 +1199,17 @@ qobuz = '''
  "artist": {
   "name": "Queen"
  },
+ "artists": [
+  {
+   "name": "Queen",
+   "roles": [
+    "main-artist"
+   ]
+  }
+ ],
  "genres_list": [
-  "Pop"
+  "Pop/Rock",
+  "Pop/Rock→Rock"
  ],
  "image": {
   "large": "https://example.invalid/cover.jpg"
@@ -1017,71 +1218,139 @@ qobuz = '''
   "items": [
    {
     "title": "Bohemian Rhapsody",
-    "track_number": 1
+    "track_number": 1,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Background Vocal, Electric Guitar - Freddie Mercury, Piano, Vocal, Composer, Lyricist - Roger Taylor, Background Vocal, Drums, Percussion - Kris Fredriksson, Engineer, Mixing Engineer - Justin Shirley-Smith, Engineer - Bob Ludwig, Mastering Engineer - Gary Lyons, Engineer - Mike Stone, Engineer - Roy Thomas Baker, Producer"
    },
    {
     "title": "Another One Bites The Dust",
-    "track_number": 2
+    "track_number": 2,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar, Guitar, Piano - Brian May, Guitar - Freddie Mercury, Vocal - Roger Taylor, Drums, Percussion - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Mack, AssociatedPerformer - John Richard Deacon, Composer, Lyricist - Joshua J. MacRae, Engineer - Justin Shirley-Smith, Engineer - Kris Fredriksson, Engineer, Mixing Engineer - Reinhold Mack, Assistant Producer, Engineer"
    },
    {
     "title": "Killer Queen",
-    "track_number": 3
+    "track_number": 3,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Guitar, Vocal - Freddie Mercury, Piano, Vocal, Composer, Lyricist - Roger Taylor, Drums, Percussion, Vocal - Mike Stone, AssociatedPerformer, Engineer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Roy Thomas Baker, AssociatedPerformer - Kris Fredriksson, Engineer, Mixing Engineer - Justin Shirley-Smith, Engineer - Roy Baker, Producer"
    },
    {
     "title": "Fat Bottomed Girls",
-    "track_number": 4
+    "track_number": 4,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Background Vocal, Guitar, Composer, Lyricist - Geoff Workman, AssociatedPerformer, Engineer - Freddie Mercury, Vocal - Roger Taylor, Background Vocal, Drums, Percussion - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Roy Thomas Baker, Producer - Justin Shirley-Smith, Engineer - Kris Fredriksson, Engineer, Mixing Engineer - Joshua J. MacRae, Engineer"
    },
    {
     "title": "Bicycle Race",
-    "track_number": 5
+    "track_number": 5,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Background Vocal, Guitar - Freddie Mercury, Piano, Vocal, Composer, Lyricist - Geoff Workman, AssociatedPerformer, Engineer - Roger Taylor, Background Vocal, Drums, Percussion - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Roy Thomas Baker, Producer - Justin Shirley-Smith, Engineer - Kris Fredriksson, Engineer, Mixing Engineer - Joshua J. MacRae, Engineer"
    },
    {
     "title": "You're My Best Friend",
-    "track_number": 6
+    "track_number": 6,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar, Piano, Composer, Lyricist - Brian May, Background Vocal, Electric Guitar - Freddie Mercury, Vocal - Roger Taylor, Background Vocal, Drums, Percussion - Roy Thomas Baker, AssociatedPerformer, Producer - Gary Lyons, AssociatedPerformer, Engineer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Mike Stone, Engineer - Justin Shirley-Smith, Engineer - Kris Fredriksson, Engineer, Mixing Engineer - Joshua J. MacRae, Engineer"
    },
    {
     "title": "Don't Stop Me Now",
-    "track_number": 7
+    "track_number": 7,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Background Vocal, Guitar, Composer, Lyricist - Freddie Mercury, Piano, Vocal, Composer, Lyricist - Roger Taylor, Background Vocal, Drums, Percussion - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Geoff Workman, AssociatedPerformer, Engineer - Kris Fredriksson, Engineer, Mixing Engineer - Joshua J. MacRae, Engineer - Justin Shirley-Smith, Engineer - Roy Thomas Baker, Producer"
    },
    {
     "title": "Save Me",
-    "track_number": 8
+    "track_number": 8,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Guitar, Piano, Synthesizer, Vocal, Composer, Lyricist - Mack, AssociatedPerformer - Freddie Mercury, Vocal - Roger Taylor, Drums, Percussion, Vocal - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Reinhold Mack, Assistant Producer, Engineer - Kris Fredriksson, Engineer, Mixing Engineer - Justin Shirley-Smith, Engineer - Joshua J. MacRae, Engineer"
    },
    {
     "title": "Crazy Little Thing Called Love",
-    "track_number": 9
+    "track_number": 9,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Guitar, Vocal - Freddie Mercury, Acoustic Guitar, Vocal, Composer, Lyricist - Roger Taylor, Drums, Percussion, Vocal - Mack, AssociatedPerformer, Producer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Reinhold Mack, Assistant Producer, Engineer - Justin Shirley-Smith, Engineer - Kris Fredriksson, Engineer, Mixing Engineer - Joshua J. MacRae, Engineer"
    },
    {
     "title": "Somebody To Love",
-    "track_number": 10
+    "track_number": 10,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, AssociatedPerformer, Bass Guitar - Brian May, AssociatedPerformer, Background Vocal, Guitar - Freddie Mercury, AssociatedPerformer, Piano, Vocal, Composer, Lyricist - Roger Taylor, AssociatedPerformer, Background Vocal, Drums, Percussion - Mike Stone, AssociatedPerformer, Engineer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Justin Shirley-Smith, AssociatedPerformer, Engineer - Kris Fredriksson, AssociatedPerformer, Engineer, Mixing Engineer"
    },
    {
     "title": "Now I'm Here",
-    "track_number": 11
+    "track_number": 11,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Guitar, Piano, Vocal, Composer, Lyricist - Freddie Mercury, Organ, Vocal - Roy Thomas Baker, AssociatedPerformer - Roger Taylor, Drums, Percussion, Vocal - Mike Stone, AssociatedPerformer, Engineer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Roy Baker, Producer - Justin Shirley-Smith, Engineer - Kris Fredriksson, Engineer, Mixing Engineer"
    },
    {
     "title": "Good Old-Fashioned Lover Boy",
-    "track_number": 12
+    "track_number": 12,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, AssociatedPerformer, Bass Guitar - Brian May, AssociatedPerformer, Background Vocal, Guitar - Freddie Mercury, AssociatedPerformer, Piano, Vocal, Composer, Lyricist - Roger Taylor, AssociatedPerformer, Background Vocal, Drums, Percussion - Mike Stone, AssociatedPerformer, Vocal, Engineer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Justin Shirley-Smith, AssociatedPerformer, Engineer - Kris Fredriksson, AssociatedPerformer, Engineer, Mixing Engineer"
    },
    {
     "title": "Play The Game",
-    "track_number": 13
+    "track_number": 13,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Guitar, Vocal - Freddie Mercury, Piano, Synthesizer, Vocal, Composer, Lyricist - Mack, AssociatedPerformer - Roger Taylor, Drums, Percussion, Vocal - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Reinhold Mack, Assistant Producer, Engineer - Kris Fredriksson, Engineer, Mixing Engineer - Justin Shirley-Smith, Engineer - Joshua J. MacRae, Engineer"
    },
    {
     "title": "Flash",
-    "track_number": 14
+    "track_number": 14,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Executive Producer - John Deacon, Bass Guitar - Brian May, Guitar, Organ, Piano, Synthesizer, Vocal, Composer, Lyricist, Producer - Freddie Mercury, Vocal - Roger Taylor, Drums, Percussion, Vocal - Howard Blake, Conductor, Piano, String Arranger - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Kris Fredriksson, Mixing Engineer - Reinhold Mack, Producer"
    },
    {
     "title": "Seven Seas Of Rhye",
-    "track_number": 15
+    "track_number": 15,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, Bass Guitar - Brian May, Guitar, Vocal - Freddie Mercury, Piano, Vocal, Composer, Lyricist - Roy Thomas Baker, AssociatedPerformer - Roger Taylor, Drums, Percussion, Vocal - Roy Baker, Synthesizer, Producer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Justin Shirley-Smith, Engineer - Kris Fredriksson, Engineer, Mixing Engineer"
    },
    {
     "title": "We Will Rock You",
-    "track_number": 16
+    "track_number": 16,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, AssociatedPerformer, Percussion - Brian May, AssociatedPerformer, Guitar, Percussion, Vocal, Composer, Lyricist - Freddie Mercury, AssociatedPerformer, Percussion, Vocal - Roger Taylor, AssociatedPerformer, Percussion, Vocal - Mike Stone, AssociatedPerformer, Assistant Producer, Engineer, Producer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Justin Shirley-Smith, AssociatedPerformer, Mixing Engineer - Kris Fredriksson, AssociatedPerformer, Mixing Engineer - Joshua J. MacRae, AssociatedPerformer, Engineer"
    },
    {
     "title": "We Are The Champions",
-    "track_number": 17
+    "track_number": 17,
+    "performer": {
+     "name": "Queen"
+    },
+    "performers": "Queen, MainArtist, AssociatedPerformer, Producer - John Deacon, AssociatedPerformer, Bass Guitar - Brian May, AssociatedPerformer, Guitar, Vocal - Freddie Mercury, AssociatedPerformer, Piano, Vocal, Composer, Lyricist - Roger Taylor, AssociatedPerformer, Drums, Percussion, Vocal - Mike Stone, AssociatedPerformer, Assistant Producer, Engineer, Producer - Bob Ludwig, AssociatedPerformer, Mastering Engineer - Justin Shirley-Smith, AssociatedPerformer, Mixing Engineer - Kris Fredriksson, AssociatedPerformer, Mixing Engineer - Joshua J. MacRae, AssociatedPerformer, Engineer"
    }
   ]
  }

@@ -5,10 +5,12 @@ No source is contacted.
 """
 
 import re
+from copy import deepcopy
 
 import anyio
 import pytest
 from asyncclick.testing import CliRunner
+from helpers.tagger_combine import stating, stores_stating
 from helpers.tagger_metadata_corrections import _scraped
 
 import salmon.commands
@@ -17,7 +19,7 @@ from salmon.commands import build_description, descgen
 from salmon.tagger.sources import METASOURCES
 from salmon.tagger.sources.beatport import Scraper as BeatportScraper
 from salmon.tagger.sources.discogs import Scraper as DiscogsScraper
-from salmon.uploader.upload import generate_source_links
+from salmon.uploader.description import generate_source_links
 
 METADATA = {
     "artists": [],
@@ -33,7 +35,7 @@ METADATA = {
 
 
 def test_descgen_closes_the_tracklist_heading_size(monkeypatch, capsys) -> None:
-    async def fake_run_metadata(url, return_source_name=False):
+    async def fake_run_metadata(url, return_source_name=False, for_merge=False):
         return METADATA, "Qobuz"
 
     monkeypatch.setattr(salmon.commands, "run_metadata", fake_run_metadata)
@@ -50,7 +52,7 @@ def test_descgen_closes_the_tracklist_heading_size(monkeypatch, capsys) -> None:
 
 
 def _run_descgen(monkeypatch, *args: str):
-    async def no_scrape(url, return_source_name=False):
+    async def no_scrape(url, return_source_name=False, for_merge=False):
         raise AssertionError(f"descgen scraped {url}")
 
     monkeypatch.setattr(salmon.commands, "run_metadata", no_scrape)
@@ -111,6 +113,7 @@ def test_descgen_never_echoes_a_refused_url(monkeypatch, url: str) -> None:
 
 MURPHY = ("Sullivan Murphy", "main")
 SIMPSON = ("Dierdre Simpson", "guest")
+OTHER = ("Other Artist", "main")
 
 
 def _release(*discs: list[tuple[list[tuple[str, str]], str]], rls_type: str = "Album") -> dict:
@@ -130,7 +133,7 @@ def _release(*discs: list[tuple[list[tuple[str, str]], str]], rls_type: str = "A
 
 
 def _description(monkeypatch, metadata: dict, guests_in_track_title: bool) -> str:
-    async def fake_run_metadata(url, return_source_name=False):
+    async def fake_run_metadata(url, return_source_name=False, for_merge=False):
         return metadata, "Qobuz"
 
     monkeypatch.setattr(cfg.upload.formatting, "guests_in_track_title", guests_in_track_title)
@@ -152,21 +155,25 @@ def test_as_before_descgen_does_not_wrap_artists_in_tags(monkeypatch) -> None:
     assert "[artist]" not in description
 
 
-def test_guest_goes_in_the_title_on_a_line_that_names_the_artist(monkeypatch) -> None:
+def test_as_before_guest_goes_in_the_title_on_a_line_that_names_the_artist(monkeypatch) -> None:
     # The artist string leaves the guest to the title, and only a retag put it there, so the guest was lost.
-    release = _release([([MURPHY, SIMPSON], "Song 1")], rls_type="Compilation")
+    release = _release([([MURPHY], "Song 1"), ([OTHER, SIMPSON], "Song 2")])
 
     description = _description(monkeypatch, release, guests_in_track_title=True)
 
-    assert description == f"{HEADING}[b]01.[/b] Sullivan Murphy - Song 1 (feat. Dierdre Simpson)\n"
+    assert description == (
+        f"{HEADING}[b]01.[/b] Sullivan Murphy - Song 1\n[b]02.[/b] Other Artist - Song 2 (feat. Dierdre Simpson)\n"
+    )
 
 
-def test_guest_goes_in_the_title_of_a_track_by_the_album_and_a_guest(monkeypatch) -> None:
+@pytest.mark.parametrize("guests_in_track_title", [True, False], ids=["setting on", "setting off"])
+def test_guest_of_the_album_artist_goes_after_the_title(monkeypatch, guests_in_track_title: bool) -> None:
+    # #971 item 6: only the album's artist goes, as on every other line; the guest stays on the line.
     release = _release([([MURPHY], "Song 1"), ([MURPHY, SIMPSON], "Song 2")])
 
-    description = _description(monkeypatch, release, guests_in_track_title=True)
+    description = _description(monkeypatch, release, guests_in_track_title=guests_in_track_title)
 
-    assert description == f"{HEADING}[b]01.[/b] Song 1\n[b]02.[/b] Sullivan Murphy - Song 2 (feat. Dierdre Simpson)\n"
+    assert description == f"{HEADING}[b]01.[/b] Song 1\n[b]02.[/b] Song 2 (feat. Dierdre Simpson)\n"
 
 
 def test_guest_goes_in_the_title_on_each_disc(monkeypatch) -> None:
@@ -174,9 +181,7 @@ def test_guest_goes_in_the_title_on_each_disc(monkeypatch) -> None:
 
     description = _description(monkeypatch, release, guests_in_track_title=True)
 
-    assert description == (
-        f"{HEADING}[b]01-01.[/b] Song 1\n[b]02-01.[/b] Sullivan Murphy - Song 2 (feat. Dierdre Simpson)\n"
-    )
+    assert description == (f"{HEADING}[b]01-01.[/b] Song 1\n[b]02-01.[/b] Song 2 (feat. Dierdre Simpson)\n")
 
 
 def test_guest_in_the_title_comes_before_a_remix_as_a_retag_puts_it(monkeypatch) -> None:
@@ -191,12 +196,12 @@ def test_guest_in_the_title_comes_before_a_remix_as_a_retag_puts_it(monkeypatch)
     ("discs", "expected"),
     [
         (
-            [[([MURPHY], "Song 1"), ([MURPHY, SIMPSON], "Song 2")]],
-            "[b]01.[/b] Song 1\n[b]02.[/b] Sullivan Murphy (feat. Dierdre Simpson) - Song 2\n",
+            [[([MURPHY], "Song 1"), ([OTHER, SIMPSON], "Song 2")]],
+            "[b]01.[/b] Sullivan Murphy - Song 1\n[b]02.[/b] Other Artist (feat. Dierdre Simpson) - Song 2\n",
         ),
         (
-            [[([MURPHY], "Song 1")], [([MURPHY, SIMPSON], "Song 2")]],
-            "[b]01-01.[/b] Song 1\n[b]02-01.[/b] Sullivan Murphy (feat. Dierdre Simpson) - Song 2\n",
+            [[([MURPHY], "Song 1")], [([OTHER, SIMPSON], "Song 2")]],
+            "[b]01-01.[/b] Sullivan Murphy - Song 1\n[b]02-01.[/b] Other Artist (feat. Dierdre Simpson) - Song 2\n",
         ),
     ],
     ids=["one disc", "two discs"],
@@ -231,13 +236,13 @@ def test_as_before_with_the_setting_on_a_track_by_the_album_alone_names_no_artis
 @pytest.mark.parametrize(
     "title", ["Song 2 (feat. Dierdre Simpson)", "Song 2 (Feat. Dierdre Simpson)", "Song 2 [ft. Dierdre Simpson]"]
 )
-def test_as_before_a_title_already_crediting_the_guest_gains_no_second_credit(monkeypatch, title: str) -> None:
+def test_a_title_already_crediting_the_guest_gains_no_second_credit(monkeypatch, title: str) -> None:
     # Qobuz keeps the credit in its titles and reads the guest from it too.
     release = _release([([MURPHY], "Song 1"), ([MURPHY, SIMPSON], title)])
 
     description = _description(monkeypatch, release, guests_in_track_title=True)
 
-    assert description == f"{HEADING}[b]01.[/b] Song 1\n[b]02.[/b] Sullivan Murphy - {title}\n"
+    assert description == f"{HEADING}[b]01.[/b] Song 1\n[b]02.[/b] {title}\n"
 
 
 def test_guest_named_in_a_with_bracket_gains_no_second_credit(monkeypatch) -> None:
@@ -246,15 +251,15 @@ def test_guest_named_in_a_with_bracket_gains_no_second_credit(monkeypatch) -> No
 
     description = _description(monkeypatch, release, guests_in_track_title=True)
 
-    assert description == f"{HEADING}[b]01.[/b] Sullivan Murphy - Song 1 (with Dierdre Simpson)\n"
+    assert description == f"{HEADING}[b]01.[/b] Song 1 (with Dierdre Simpson)\n"
 
 
-def test_as_before_a_with_bracket_naming_someone_else_gains_the_guest(monkeypatch) -> None:
+def test_a_with_bracket_naming_someone_else_gains_the_guest(monkeypatch) -> None:
     release = _release([([MURPHY, SIMPSON], "Song 1 (with Strings)")])
 
     description = _description(monkeypatch, release, guests_in_track_title=True)
 
-    assert description == f"{HEADING}[b]01.[/b] Sullivan Murphy - Song 1 (with Strings) (feat. Dierdre Simpson)\n"
+    assert description == f"{HEADING}[b]01.[/b] Song 1 (with Strings) (feat. Dierdre Simpson)\n"
 
 
 def _timed(*lengths: int | None, **release) -> dict:
@@ -303,9 +308,7 @@ def test_the_length_follows_a_guest_put_in_the_title(monkeypatch) -> None:
 
     description = _description(monkeypatch, release, guests_in_track_title=True)
 
-    assert description == (
-        f"{HEADING}[b]01.[/b] Song 1\n[b]02.[/b] Sullivan Murphy - Song 2 (feat. Dierdre Simpson) [i](1:05)[/i]\n"
-    )
+    assert description == (f"{HEADING}[b]01.[/b] Song 1\n[b]02.[/b] Song 2 (feat. Dierdre Simpson) [i](1:05)[/i]\n")
 
 
 def test_the_total_counts_every_disc(monkeypatch) -> None:
@@ -337,7 +340,7 @@ def _through_descgen(monkeypatch, tracks: dict, source: str) -> str:
     """The description of a store's parsed tracks, through the real merge and clean."""
     release = {**_scraped([("Sullivan Murphy", "main")]), "tracks": tracks}
 
-    async def fake_run_metadata(url, return_source_name=False):
+    async def fake_run_metadata(url, return_source_name=False, for_merge=False):
         return release, source
 
     monkeypatch.setattr(salmon.commands, "run_metadata", fake_run_metadata)
@@ -427,3 +430,70 @@ def test_as_before_the_comment_and_links_close_the_description(monkeypatch) -> N
     description = _description(monkeypatch, release, guests_in_track_title=False)
 
     assert description.endswith(f"[b]01.[/b] Song 1\n\nA note\n\n[b]More info:[/b] {generate_source_links([url])}")
+
+
+DEEZER_URL = "https://www.deezer.com/album/123"
+QOBUZ_URL = "https://www.qobuz.com/us-en/album/album/abc123"
+
+
+def _from_stores(monkeypatch, deezer: list[tuple[str, str]], qobuz: list[tuple[str, str]], guessed=()) -> list[str]:
+    """Deezer and Qobuz answering with one track each (and a second, by Alice alone), Qobuz stating its credits and
+    Deezer assuming its: run_metadata, the merge and the clean are the real ones."""
+    scraped = {
+        "Deezer": {**_scraped(deezer, [("Alice", "main")]), "url": DEEZER_URL, "urls": [DEEZER_URL]},
+        "Qobuz": stating(_scraped(qobuz, [("Alice", "main")]), *guessed),
+    }
+    for name, release in scraped.items():
+
+        async def scrape_release(self, url, rls_id=None, release=release):
+            return deepcopy(release)
+
+        monkeypatch.setattr(METASOURCES[name].Scraper, "scrape_release", scrape_release)
+    stores_stating(monkeypatch, stating=("Qobuz",), assuming=("Deezer",))
+    return [DEEZER_URL, QOBUZ_URL]
+
+
+def test_descgen_weighs_a_store_s_stated_credit_as_salmon_up_does(monkeypatch) -> None:
+    urls = _from_stores(monkeypatch, [("Alice", "main"), ("Bob", "guest")], [("Alice", "main"), ("Bob", "main")])
+
+    description = anyio.run(build_description, urls)
+
+    # Bob is a main artist of the album, and the first track, by its main artists alone, is listed without them.
+    assert "[b]01.[/b] Song 1\n[b]02.[/b] Alice - Song 2\n" in description
+
+
+def test_as_before_descgen_weighs_a_stating_store_s_guess_as_a_guess(monkeypatch) -> None:
+    urls = _from_stores(
+        monkeypatch, [("Alice", "main"), ("Bob", "guest")], [("Alice", "main"), ("Bob", "main")], [("Bob", "main")]
+    )
+
+    description = anyio.run(build_description, urls)
+
+    # Bob stays a guest, however the line is laid out.
+    first = description.splitlines()[1]
+    assert "Song 1" in first
+    assert "(feat. Bob)" in first
+
+
+MUSICBRAINZ_URL = "https://musicbrainz.org/release/00000000-0000-0000-0000-000000000000"
+
+
+def test_descgen_keeps_two_stores_parts_of_a_name_apart(monkeypatch) -> None:
+    """#1188: Deezer states Bob and MusicBrainz guesses Alice and a guest "Alice & Bob": no one store claims both
+    parts, so Alice and Bob stay two mains beside the guest, and descgen's own pass over the cleaned credits does not
+    join them again. Deezer is the base, so Bob leads."""
+    scraped = {
+        DEEZER_URL: (_scraped([("Bob", "main")], [("Carol", "main")]), "Deezer"),
+        MUSICBRAINZ_URL: (_scraped([("Alice", "main"), ("Alice & Bob", "guest")], [("Carol", "main")]), "MusicBrainz"),
+    }
+
+    async def fake_run_metadata(url, return_source_name=False, for_merge=False):
+        return deepcopy(scraped[url])
+
+    monkeypatch.setattr(salmon.commands, "run_metadata", fake_run_metadata)
+    monkeypatch.setattr(cfg.upload.formatting, "guests_in_track_title", False)
+    stores_stating(monkeypatch, stating=("Deezer",), assuming=("MusicBrainz",))
+
+    description = anyio.run(build_description, list(scraped))
+
+    assert "[b]01.[/b] Bob & Alice (feat. Alice & Bob) - Song 1\n" in description

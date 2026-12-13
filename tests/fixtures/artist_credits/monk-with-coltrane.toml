@@ -1,16 +1,19 @@
 album = "Thelonious Monk with John Coltrane"
 why = "'X with Y': a leader plus a famous sideman named on the cover. Four stores, three answers: Bandcamp Monk alone, Deezer Monk with Coltrane featured, MusicBrainz and Discogs both as main."
 edition = "Bandcamp: Craft 2023 remaster, 6 tracks (page UPC 888072479050; MusicBrainz edd0341d, no barcode). Deezer has no album for 888072479050, so 515710: OJC Remaster (888072319899, 7 tracks, another edition). Discogs 2062892 is master 75869's main release (1961 Jazzland JLP-46)"
-known_wrong = ["Bandcamp parse: UPC None (page has 888072479050); Coltrane nowhere"]
+known_wrong = ["Bandcamp parse: UPC None (page has 888072479050); Coltrane nowhere", "merge-picard: John Coltrane a guest on every track beside the main 'Thelonious Monk with John Coltrane', MusicBrainz's joint credit kept whole, so he is credited twice, once inside the main"]
 bandcamp_url = "https://theloniousmonk.bandcamp.com/album/thelonious-monk-with-john-coltrane-remastered-2023"
 files_from = "deezer"
+# The release Picard tags these files from, found by their barcode (888072319899): the 7-track OJC
+# Remasters CD, of three CDs with that barcode. stores.musicbrainz stays the 6-track Bandcamp edition.
+picard_release = "ded4f3a0-5919-473b-b617-e19265f59e5e"
 
 [sources]
 deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
-musicbrainz = "ws/2 release XML with salmon's includes, trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
 discogs = "the public API's release (no token), trimmed to what the parser reads"
 bandcamp = "the album page, trimmed to what the parser reads"
-qobuz = "the API's album, credit fields only, in the API's shape, trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
 tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
 
 [right]
@@ -33,12 +36,18 @@ release = ["Thelonious Monk (main)"]
 tracks = 6
 
 [today.qobuz]
-release = ["Thelonious Monk (main)", "John Coltrane (guest)"]
+release = ["Thelonious Monk (main)", "John Coltrane (main)"]
 tracks = 6
 
 [today.merge]
 release = ["Thelonious Monk (main)", "John Coltrane (guest)"]
 tracks = 7
+credits = ["1.1: Thelonious Monk (main), John Coltrane (guest)", "1.2: Thelonious Monk (main), John Coltrane (guest)", "1.3: Thelonious Monk (main), John Coltrane (guest)", "1.4: Thelonious Monk (main), John Coltrane (guest)", "1.5: Thelonious Monk (main), John Coltrane (guest)", "1.6: Thelonious Monk (main), John Coltrane (guest)", "1.7: Thelonious Monk (main), John Coltrane (guest)"]
+
+[today.merge-picard]
+release = ["Thelonious Monk with John Coltrane (main)", "John Coltrane (guest)"]
+tracks = 7
+credits = ["1.1: Thelonious Monk with John Coltrane (main), John Coltrane (guest)", "1.2: Thelonious Monk with John Coltrane (main), John Coltrane (guest)", "1.3: Thelonious Monk with John Coltrane (main), John Coltrane (guest)", "1.4: Thelonious Monk with John Coltrane (main), John Coltrane (guest)", "1.5: Thelonious Monk with John Coltrane (main), John Coltrane (guest)", "1.6: Thelonious Monk with John Coltrane (main), John Coltrane (guest)", "1.7: Thelonious Monk with John Coltrane (main), John Coltrane (guest)"]
 
 # The files' tags.
 # Constructed from Deezer data, not copied from anyone's files: the case's own
@@ -115,7 +124,92 @@ album = ["Thelonious Monk with John Coltrane (OJC Remaster)"]
 albumartist = ["Thelonious Monk"]
 date = ["2021-05-31"]
 
-# What each store sent, trimmed to what salmon's parser reads.
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the MusicBrainz release recorded as `picard_release` (the
+# edition these files are), not from `stores.musicbrainz`, and not copied
+# from anyone's files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Ruby, My Dear"]
+artist = ["Thelonious Monk with John Coltrane"]
+artists = ["Thelonious Monk", "John Coltrane"]
+album = ["Thelonious Monk with John Coltrane"]
+albumartist = ["Thelonious Monk with John Coltrane"]
+date = ["2010"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Trinkle, Tinkle"]
+artist = ["Thelonious Monk with John Coltrane"]
+artists = ["Thelonious Monk", "John Coltrane"]
+album = ["Thelonious Monk with John Coltrane"]
+albumartist = ["Thelonious Monk with John Coltrane"]
+date = ["2010"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Off Minor (take 4)"]
+artist = ["Thelonious Monk with John Coltrane"]
+artists = ["Thelonious Monk", "John Coltrane"]
+album = ["Thelonious Monk with John Coltrane"]
+albumartist = ["Thelonious Monk with John Coltrane"]
+date = ["2010"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Nutty"]
+artist = ["Thelonious Monk with John Coltrane"]
+artists = ["Thelonious Monk", "John Coltrane"]
+album = ["Thelonious Monk with John Coltrane"]
+albumartist = ["Thelonious Monk with John Coltrane"]
+date = ["2010"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Epistrophy (alternate take)"]
+artist = ["Thelonious Monk with John Coltrane"]
+artists = ["Thelonious Monk", "John Coltrane"]
+album = ["Thelonious Monk with John Coltrane"]
+albumartist = ["Thelonious Monk with John Coltrane"]
+date = ["2010"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["Functional (alternate take)"]
+artist = ["Thelonious Monk with John Coltrane"]
+artists = ["Thelonious Monk", "John Coltrane"]
+album = ["Thelonious Monk with John Coltrane"]
+albumartist = ["Thelonious Monk with John Coltrane"]
+date = ["2010"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Monk's Mood"]
+artist = ["Thelonious Monk with John Coltrane"]
+artists = ["Thelonious Monk", "John Coltrane"]
+album = ["Thelonious Monk with John Coltrane"]
+albumartist = ["Thelonious Monk with John Coltrane"]
+date = ["2010"]
+
+# What each store sent, trimmed as [sources] says.
 [stores]
 deezer = '''
 {
@@ -292,10 +386,7 @@ deezer = '''
  ]
 }
 '''
-musicbrainz = '''
-<?xml version='1.0' encoding='utf-8'?>
-<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><release id="edd0341d-0c0a-4907-90d1-2841535d59a7"><title>Thelonious Monk With John Coltrane</title><artist-credit><name-credit><artist><name>Thelonious Monk</name></artist></name-credit><name-credit><artist><name>John Coltrane</name></artist></name-credit></artist-credit><release-group type="Album"><title>Thelonious Monk with John Coltrane</title><first-release-date>1961</first-release-date><artist-credit><name-credit><artist><name>Thelonious Monk</name></artist></name-credit><name-credit><artist><name>John Coltrane</name></artist></name-credit></artist-credit></release-group><date>2023-05-26</date><release-event-list><release-event><date>2023-05-26</date></release-event></release-event-list><cover-art-archive><front>true</front></cover-art-archive><label-info-list><label-info><label><name>Craft Recordings</name></label></label-info></label-info-list><medium-list><medium><position>1</position><track-list><track><position>1</position><number>1</number><recording><title>Ruby, My Dear</title><artist-credit><name-credit><artist><name>Thelonious Monk</name></artist></name-credit><name-credit><artist><name>John Coltrane</name></artist></name-credit></artist-credit><first-release-date>1961</first-release-date></recording></track><track><position>2</position><number>2</number><recording><title>Trinkle, Tinkle</title><artist-credit><name-credit><artist><name>Thelonious Monk</name></artist></name-credit><name-credit><artist><name>John Coltrane</name></artist></name-credit></artist-credit><first-release-date>1961</first-release-date></recording></track><track><position>3</position><number>3</number><title>Off Minor (Take 4)</title><recording><title>Off Minor (take 4)</title><artist-credit><name-credit><artist><name>Thelonious Monk</name></artist></name-credit><name-credit><artist><name>John Coltrane</name></artist></name-credit></artist-credit><first-release-date>1961</first-release-date></recording></track><track><position>4</position><number>4</number><recording><title>Nutty</title><artist-credit><name-credit><artist><name>Thelonious Monk</name></artist></name-credit><name-credit><artist><name>John Coltrane</name></artist></name-credit></artist-credit><first-release-date>1961</first-release-date></recording></track><track><position>5</position><number>5</number><title>Epistrophy (Alternate Take)</title><recording><title>Epistrophy (alternate take)</title><artist-credit><name-credit><artist><name>Thelonious Monk</name></artist></name-credit><name-credit><artist><name>John Coltrane</name></artist></name-credit></artist-credit><first-release-date>1961</first-release-date></recording></track><track><position>6</position><number>6</number><title>Functional (Take 1)</title><recording><title>Functional (alternate take)</title><artist-credit><name-credit><artist><name>Thelonious Monk</name></artist></name-credit></artist-credit><first-release-date>1961</first-release-date></recording></track></track-list></medium></medium-list></release></metadata>
-'''
+musicbrainz = "edd0341d-0c0a-4907-90d1-2841535d59a7"
 discogs = '''
 {
  "id": 2062892,
@@ -497,6 +588,20 @@ qobuz = '''
  "artist": {
   "name": "Thelonious Monk"
  },
+ "artists": [
+  {
+   "name": "Thelonious Monk",
+   "roles": [
+    "main-artist"
+   ]
+  },
+  {
+   "name": "John Coltrane",
+   "roles": [
+    "main-artist"
+   ]
+  }
+ ],
  "genres_list": [
   "Jazz"
  ],
@@ -509,36 +614,54 @@ qobuz = '''
     "title": "Ruby, My Dear",
     "version": null,
     "track_number": 1,
+    "performer": {
+     "name": "Thelonious Monk"
+    },
     "performers": "Thelonious Monk, MainArtist, ComposerLyricist - John Coltrane, MainArtist - Orrin Keepnews, Producer - Kevin Gray, MasteringEngineer - Jack Higgins, RecordingEngineer"
    },
    {
     "title": "Trinkle, Tinkle",
     "version": null,
     "track_number": 2,
+    "performer": {
+     "name": "Thelonious Monk"
+    },
     "performers": "Thelonious Monk, MainArtist, ComposerLyricist - John Coltrane, MainArtist - Orrin Keepnews, Producer - Kevin Gray, MasteringEngineer - Jack Higgins, RecordingEngineer"
    },
    {
     "title": "Off Minor",
     "version": "Take 4",
     "track_number": 3,
+    "performer": {
+     "name": "Thelonious Monk"
+    },
     "performers": "Thelonious Monk, MainArtist, Composer - John Coltrane, MainArtist - Orrin Keepnews, Producer - Kevin Gray, MasteringEngineer - Jack Higgins, RecordingEngineer"
    },
    {
     "title": "Nutty",
     "version": null,
     "track_number": 4,
+    "performer": {
+     "name": "Thelonious Monk"
+    },
     "performers": "Thelonious Monk, MainArtist, ComposerLyricist - John Coltrane, MainArtist - Orrin Keepnews, Producer - Kevin Gray, MasteringEngineer - Jack Higgins, RecordingEngineer"
    },
    {
     "title": "Epistrophy",
     "version": "Alternate Take",
     "track_number": 5,
+    "performer": {
+     "name": "Thelonious Monk"
+    },
     "performers": "Thelonious Monk, MainArtist, ComposerLyricist - John Coltrane, MainArtist - Orrin Keepnews, Producer - Kevin Gray, MasteringEngineer - Jack Higgins, RecordingEngineer - Kenneth Clarke, ComposerLyricist"
    },
    {
     "title": "Functional",
     "version": "Take 1",
     "track_number": 6,
+    "performer": {
+     "name": "Thelonious Monk"
+    },
     "performers": "Thelonious Monk, MainArtist, ComposerLyricist - John Coltrane, MainArtist - Orrin Keepnews, Producer - Kevin Gray, MasteringEngineer - Jack Higgins, RecordingEngineer"
    }
   ]

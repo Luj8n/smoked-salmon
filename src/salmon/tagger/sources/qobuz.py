@@ -8,19 +8,34 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 
 from salmon import cfg
 from salmon.common import RE_FEAT, parse_copyright, re_split
-from salmon.common.strings import comparable, names_no_artist
+from salmon.common.credits import EXTRA_ROLES, Credit, Role
+from salmon.common.strings import comparable, guests_from_title, names_no_artist, split_type_marker
 from salmon.errors import ScrapeError
 from salmon.sources import QobuzBase
-from salmon.tagger.sources.base import MetadataMixin, ends_with_ep, strip_ep_suffix
+from salmon.tagger.sources.base import MetadataMixin, add_track, ends_with_ep, is_classical_release, strip_ep_suffix
 
 # ------------------------------------------------------------------------------
 # Constants and Regular Expressions
 # ------------------------------------------------------------------------------
 
+# Qobuz's words for the roles salmon maps, in a track's performers line ("Name, Role, Role - Name, Role"), by
+# comparable: "Main Artist" is "MainArtist". Any other word is a role salmon doesn't map.
+ROLE_WORDS: dict[str, Role] = {
+    "mainartist": "main",
+    "featuredartist": "guest",
+    "remixer": "remixer",
+    "conductor": "conductor",
+    "composer": "composer",
+    "composerlyricist": "composer",
+}
+# The roles salmon reads from Qobuz on any release, and a genre's EXTRA_ROLES on a release of it (#869).
+READ_ROLES: frozenset[Role] = frozenset({"main", "guest", "remixer"})
+# The parts after a comma that are still a name's, by comparable: "Sammy Davis, Jr.", "Johann Strauss, II".
+NAME_SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv"})
+
 # Pre-compiled regular expressions for better performance
 RE_YEAR = re.compile(r"(\d{4})")
-RE_EDITION = re.compile(r"\((.*?)\)(?:\s*-\s*(?:Single|EP))?$")
-RE_SINGLE = re.compile(r"-? *Single$", re.IGNORECASE)
+RE_EDITION = re.compile(r"\((.*?)\)$")
 RE_SOUNDTRACK = re.compile(r"original.*soundtrack", re.IGNORECASE)
 
 # Release type mappings
@@ -106,33 +121,6 @@ def safe_get(d, keys, default=None):
 
     # Return default for None/empty values
     return result if result else default
-
-
-def _album_main_artists(soup) -> list[str]:
-    """Keep the album's principal artist first, followed by its other explicit main artists."""
-    names = [safe_get(soup, ["artist", "name"])]
-    names += [
-        artist.get("name") for artist in soup.get("artists") or [] if "main-artist" in (artist.get("roles") or [])
-    ]
-    return list(dict.fromkeys(name for name in names if isinstance(name, str) and name and not names_no_artist(name)))
-
-
-def _performer_credits(text: str, known: dict[str, str]):
-    """Split the roles after each name, preserving a known artist's commas and spelling."""
-    for segment in text.split(" - "):
-        parts = [part.strip() for part in segment.split(",")]
-        if len(parts) < 2:
-            continue
-        split = next((i for i in range(len(parts) - 1, 0, -1) if comparable(", ".join(parts[:i])) in known), 1)
-        name = ", ".join(parts[:split])
-        yield known.get(comparable(name), name), parts[split:]
-
-
-def _track_main_names(performer, credits, mains):
-    credited = {comparable(name) for name, roles in credits if "MainArtist" in roles and "FeaturedArtist" not in roles}
-    if performer:
-        credited.add(comparable(performer))
-    return credited & mains.keys()
 
 
 _RELEASED_ON = re.compile(r"Released on\s+(\d{1,2})/(\d{1,2})/(\d{2,4})", re.IGNORECASE)
@@ -245,6 +233,8 @@ class Scraper(QobuzBase, MetadataMixin):
     Qobuz metadata scraper that implements MetadataMixin abstract methods
     and uses QobuzBase for authentication and API access.
     """
+
+    states_credits = True
 
     # --------------------------------------------------------------------------
     # Core API and Connection Methods
@@ -382,19 +372,10 @@ class Scraper(QobuzBase, MetadataMixin):
     async def parse_tracks(self, soup):
         """Parse track information from the API response."""
         tracks = defaultdict(dict)
-
-        main_artists = _album_main_artists(soup)
-
-        # Get any featured artists at the release level
-        featured_artists = []
-        artist_list = soup.get("artists", [])
-        if isinstance(artist_list, list):
-            for artist_data in artist_list:
-                artist_name = artist_data.get("name")
-                roles = artist_data.get("roles", [])
-                # Check for any variation of featured artist role
-                if artist_name and artist_name not in main_artists and any("feat" in role.lower() for role in roles):
-                    featured_artists.append(artist_name)
+        album_mains = _album_mains(soup)
+        featured = _album_featured(soup, album_mains)
+        album_names = {_key(name) for name in [*album_mains, *(name for name, _ in _album_artists(soup))]}
+        extra = EXTRA_ROLES["classical"] if _is_classical(soup) else frozenset()
 
         track_items = safe_get(soup, ["tracks", "items"], [])
         if not isinstance(track_items, list):
@@ -403,25 +384,21 @@ class Scraper(QobuzBase, MetadataMixin):
         for track in track_items:
             disc_number = str(track.get("media_number", 1))
             track_number = str(track.get("track_number", 1))
+            artists, guessed = _track_credits(track, album_mains, featured, album_names, extra)
 
-            # Collect artists with their roles
-            artists = self._collect_track_artists(track, main_artists, featured_artists)
-
-            # Parse track title with version
-            title = track.get("title", "")
-            if version := track.get("version"):
-                title = f"{title} ({version})"
-
-            # Create track entry
-            tracks[disc_number][track_number] = self.generate_track(
+            new_track = self.generate_track(
                 trackno=track_number,
                 discno=disc_number,
-                artists=artists,
-                title=title,
+                artists=list(artists),
+                credited_remixers=[name for name, role in artists if role == "remixer"],
+                title=(track.get("title") or "").strip(),
+                version=(track.get("version") or "").strip() or None,
                 isrc=track.get("isrc"),
                 duration=track.get("duration"),
                 explicit=track.get("parental_warning", False),
             )
+            new_track["assumed_artists"] = guessed
+            add_track(tracks, disc_number, track_number, new_track)
 
         return dict(tracks)
 
@@ -451,8 +428,8 @@ class Scraper(QobuzBase, MetadataMixin):
         if not title:
             return None
 
-        # Extract text in parentheses at the end of the title
-        match = RE_EDITION.search(title)
+        # Extract text in parentheses at the end of the title, before any release type
+        match = RE_EDITION.search(split_type_marker(title).title)
         if not match:
             return None
 
@@ -484,9 +461,8 @@ class Scraper(QobuzBase, MetadataMixin):
         if ends_with_ep(title):
             soup["title"] = strip_ep_suffix(title)
             return "EP"
-        elif RE_SINGLE.search(title):
-            # Remove the suffix from the title
-            soup["title"] = RE_SINGLE.sub("", title)
+        elif (marked := split_type_marker(title, bare=False)).rls_type == "Single":
+            soup["title"] = marked.title
             return "Single"
         elif RE_SOUNDTRACK.search(title):
             return "Soundtrack"
@@ -528,53 +504,172 @@ class Scraper(QobuzBase, MetadataMixin):
         if data["rls_type"] == "EP":
             # The title may still carry the marker, as with any other store: the same rule drops it.
             return strip_ep_suffix(data["title"]), "EP"
-        if data["rls_type"] in ["Single", "Soundtrack"]:
-            return data["title"], data["rls_type"]
+        if data["rls_type"] == "Single":
+            # As for an EP: the title read before the type may still carry its marker, and only its own goes.
+            marked = split_type_marker(data["title"], bare=False)
+            return (marked.title if marked.rls_type == "Single" else data["title"]).strip(), "Single"
+        if data["rls_type"] == "Soundtrack":
+            return data["title"], "Soundtrack"
 
         # Otherwise, fall back to the base class's heuristics
         return super().determine_rls_type(data)
 
-    # --------------------------------------------------------------------------
-    # Helper Methods
-    # --------------------------------------------------------------------------
 
-    def _collect_track_artists(self, track, main_artists, featured_artists):
-        """Keep explicit album mains as main when credited on this track, using the album's spelling."""
-        artists = []
-        seen_artists = set()
-        mains = {comparable(name): name for name in main_artists}
-        known = dict(mains)
-        performer = safe_get(track, ["performer", "name"])
-        if performer:
-            known.setdefault(comparable(performer), performer)
+# ------------------------------------------------------------------------------
+# Credits (#869): read as Qobuz states them, for the merge to decide (ADR 0007)
+# ------------------------------------------------------------------------------
 
-        def add(name, role):
-            key = comparable(name)
-            if key and key not in seen_artists:
-                artists.append((known.get(key, name), role))
-                seen_artists.add(key)
 
-        credits = list(_performer_credits(track.get("performers") or "", known))
-        track_mains = _track_main_names(performer, credits, mains)
-        # An explicitly credited co-main can perform a track without the album's first artist.
-        # Without such evidence, keep the primary as fallback for sparse credits.
-        for name in main_artists if track_mains else main_artists[:1]:
-            if not track_mains or comparable(name) in track_mains:
-                add(name, "main")
-        if performer:
-            add(performer, "main" if not mains or comparable(performer) in mains else "guest")
+def _key(name: str) -> str:
+    """One key for the spellings of a name within Qobuz's own credits ("Sigur Ros " is "Sigur Rós")."""
+    return comparable(name) or name.strip()
 
-        for name, roles in credits:
-            if "FeaturedArtist" in roles:
-                add(name, "guest")
-            elif "MainArtist" in roles:
-                add(name, "main" if not mains or comparable(name) in mains else "guest")
 
-        for guest in featured_artists:
-            add(guest, "guest")
+def _album_mains(album: dict[str, Any]) -> list[str]:
+    """The album's main artists: its `artist`, then each other `artists[]` main-artist, in the spelling `artists[]`
+    gives them (Getz/Gilberto's "João Gilberto", which the performers line writes "Joao")."""
+    listed = [name for name, roles in _album_artists(album) if "main-artist" in roles]
+    first = str(safe_get(album, ["artist", "name"]) or "").strip()
+    spelled = {_key(name): name for name in [first, *reversed(listed)] if name}
+    return [
+        spelled[key]
+        for key in dict.fromkeys(_key(name) for name in [first, *listed] if name and not names_no_artist(name))
+    ]
 
-        title = track.get("title", "")
-        if feat := RE_FEAT.search(title):
-            for artist in re_split(feat[1]):
-                add(unescape(artist), "guest")
-        return artists
+
+def _album_featured(album: dict[str, Any], album_mains: list[str]) -> list[str]:
+    """The album's featured artists (any `artists[]` role holding "feat"), guests on every track."""
+    mains = {_key(name) for name in album_mains}
+    return [
+        name
+        for name, roles in _album_artists(album)
+        if _key(name) not in mains and any("feat" in role.lower() for role in roles)
+    ]
+
+
+def _album_artists(album: dict[str, Any]) -> list[tuple[str, list[str]]]:
+    """Each name `artists[]` lists, whatever its role (an orchestra, a conductor), with its roles."""
+    return [
+        (name, entry.get("roles") or [])
+        for entry in album.get("artists") or []
+        if isinstance(entry, dict) and (name := (entry.get("name") or "").strip())
+    ]
+
+
+def _is_classical(album: dict[str, Any]) -> bool:
+    """Whether Qobuz files the release under a classical genre: its own genres_list, read whatever
+    no_genres_from_qobuz says, through salmon's genre table ("Classique→Opéra" is Classical and Opera)."""
+    return is_classical_release(album.get("genres_list") or [])
+
+
+def _performers(line: str, known: set[str]) -> list[tuple[str, Role | None]]:
+    """Each credit a performers line ("A, Role, Role - B, Role") gives in a role salmon maps, in order, and once with
+    no role a name it gives in no such role ("B, Vocals"): Qobuz's word that they are on the track.
+
+    A name is the entry's first part: Qobuz's other words are an open list ("Harpsichord", "Guitar (acoustic)"). It
+    runs on over commas only to a name Qobuz gives elsewhere as a name (`known`: the album's artists and the track's
+    performer), as "Earth, Wind & Fire", or over suffixes, as "Sammy Davis, Jr.".
+    """
+    credits: list[tuple[str, Role | None]] = []
+    for entry in line.split(" - "):
+        parts = entry.split(",")
+        size = next(
+            (
+                k
+                for k in range(len(parts), 1, -1)
+                if _key(",".join(parts[:k])) in known or all(comparable(part) in NAME_SUFFIXES for part in parts[1:k])
+            ),
+            1,
+        )
+        if name := ",".join(parts[:size]).strip(" ,"):
+            roles: list[Role | None] = [role for part in parts[size:] if (role := ROLE_WORDS.get(comparable(part)))]
+            credits.extend((name, role) for role in roles or [None])
+    return credits
+
+
+def _track_credits(
+    track: dict[str, Any], album_mains: list[str], featured: list[str], album_names: set[str], extra: frozenset[Role]
+) -> tuple[list[Credit], list[Credit]]:
+    """A track's credits as Qobuz states them, and those of them that are salmon's guesses (ADR 0007).
+
+    Stated: the album's main artists the track names, as its performer or a MainArtist in its performers line, or
+    every one of them when it names no one; the line's guests and remixers; the album's featured artists the line
+    names; and on a release whose genre has them (`extra`, a classical release's EXTRA_ROLES), the line's conductors
+    and the track's composer. Guessed: a MainArtist the album doesn't list as main, a guest read from "feat." in a
+    performer's name or in the title, both guests by salmon's reading, the album's featured artists on a track whose
+    line doesn't name them, and the album's main artists on a track that names only others (unless it states one of
+    them as its guest: then its own MainArtists are its mains). On a track that names an album main, a performer or
+    MainArtist the line also states as Remixer is not guessed a guest. Nothing is decided here: one name may hold two
+    roles, for the merge to weigh. The claims run the album's mains and featured artists first, then the line's, and a
+    name keeps the first spelling it is claimed under: the album's over the line's.
+    """
+    album = {_key(name): name for name in album_mains}
+    named: set[str] = set()
+    leads: list[str] = []  # the track's main artists the album doesn't list as main
+    read: list[tuple[str, Role, bool]] = []  # (name, role, assumed), in the order Qobuz gives them
+
+    def as_main(name: str) -> None:
+        lead = RE_FEAT.sub("", name).strip()
+        if _key(lead) in album:
+            named.add(_key(lead))
+        elif not any(_key(part) in album for part in re_split(lead)):
+            # A joint name holding an album main ("Nas & Damian Marley") is the album's credit: it names no one else.
+            read.append((lead, "guest", True))
+            leads.append(lead)
+        read.extend((guest, "guest", True) for guest in guests_from_title(name))
+
+    performer = str(safe_get(track, ["performer", "name"]) or "").strip()
+    known = album_names | ({_key(performer)} if performer else set())
+    if performer:
+        as_main(performer)
+    line_composers: list[str] = []
+    on_line: set[str] = set()  # the names the performers line gives, in any words, by _key
+    for name, role in _performers(track.get("performers") or "", known):
+        on_line.add(_key(name))
+        if role == "main":
+            as_main(name)
+        elif role == "composer":
+            line_composers.append(name)
+        elif role in READ_ROLES or role in extra:
+            read.append((name, role, False))
+
+    mains = [name for key, name in album.items() if key in named]
+    if mains:
+        # A remix's line can give its remixer as MainArtist too ("Weird Genius, Remixer, MainArtist").
+        remixers = {_key(name) for name, role, _ in read if role == "remixer"}
+        read = [
+            (name, role, assumed)
+            for name, role, assumed in read
+            if not (assumed and name in leads and _key(name) in remixers)
+        ]
+    features_album = any(role == "guest" and not assumed and _key(name) in album for name, role, assumed in read)
+    claims: list[tuple[str, Role, bool]] = []
+    if not mains and leads and (features_album or not album):
+        # Another artist's track stating an album main as its guest (a bonus track): its leads are its mains, as a
+        # guess, and the album's mains are not.
+        read = [(name, "main" if assumed and name in leads else role, assumed) for name, role, assumed in read]
+    else:
+        # A track naming none of the album's mains gets them all: as Qobuz's word if it names no one, else as a guess.
+        claims = [(name, "main", False) for name in mains] or [(name, "main", bool(leads)) for name in album_mains]
+    claims.extend((guest, "guest", _key(guest) not in on_line) for guest in featured)
+    claims.extend(read)
+    claims.extend((guest, "guest", True) for guest in guests_from_title(track.get("title") or ""))
+    if "composer" in extra:
+        # The composer field's spelling ("Béla Bartók") over the line's ("Bela Bartok"); the line's when it has none,
+        # or when the line gives the field's name another role and names a composer (West Side Story's field
+        # "Stephen Sondheim", the line's Lyricist, beside the line's Composer Leonard Bernstein).
+        composer = str(safe_get(track, ["composer", "name"]) or "").strip()
+        composers = {_key(name) for name in line_composers}
+        from_line = not composer or bool(composers and _key(composer) in on_line - composers)
+        claims.extend((name, "composer", False) for name in (line_composers if from_line else [composer]))
+    return _credits_and_guesses(claims)
+
+
+def _credits_and_guesses(claims: list[tuple[str, Role, bool]]) -> tuple[list[Credit], list[Credit]]:
+    """Each credit once, every artist under the first spelling of their name, and the credits only guessed."""
+    spelling: dict[str, str] = {}
+    credits: dict[Credit, bool] = {}  # each credit: whether only guessed
+    for name, role, assumed in claims:
+        credit = (spelling.setdefault(_key(name), name), role)
+        credits[credit] = credits.get(credit, True) and assumed
+    return list(credits), [credit for credit, guessed in credits.items() if guessed]

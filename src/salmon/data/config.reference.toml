@@ -9,6 +9,8 @@
 # DIRECTORY SETTINGS
 # ===============================
 [directory]
+# A leading ~ in a folder setting (here, in library_dirs, or in a tracker's dottorrents_dir or
+# cross_upload_dottorrents_dir) is expanded when the config loads; existence and library_dirs checks use that path.
 # Where to copy files (usually the download/seeding folder for your torrent client)
 # download_directory = '.music'
 
@@ -348,6 +350,9 @@
 # add_edition_title_to_album_tag = true
 # review_as_comment_tag = true
 # fullwidth_replacements = false
+# A subtitle colon (a colon followed by a space) becomes " - " in folder and file names; false keeps
+# blacklisted_substitution for every colon. fullwidth_replacements wins when it is on.
+# colon_as_dash = true
 # empty_track_comment_tag = true
 
 # torrent description settings
@@ -420,7 +425,8 @@
 # reached over TLS itself (https://) is not supported.
 #
 # [proxy] url applies to every service below without a setting of its own. A service's own
-# setting overrides it, and an empty one ("") connects that service directly.
+# setting overrides it, and an empty one ("") connects that service directly. These services
+# ignore the HTTP_PROXY, HTTPS_PROXY and NO_PROXY environment variables: set their proxy here.
 #
 # To proxy everything:
 #   [proxy]
@@ -436,9 +442,10 @@
 #   [proxy.services]
 #   qobuz = "http://host:port"
 #
-# The RED image host uploads through the RED tracker client, so it uses the red setting.
-# Not proxied: the imgbox image host, MusicBrainz, cover image downloads, the AI review,
-# torrent clients and seedboxes, and the check for a new salmon version.
+# The RED image host uploads through the RED tracker client, so it uses the red setting. The
+# musicbrainz setting covers the Cover Art Archive's image list too.
+# Not proxied: the imgbox image host, cover image downloads, the AI review, torrent clients
+# and seedboxes, and the check for a new salmon version.
 
 [proxy]
 # url = "socks5://user:password@host:port"
@@ -446,7 +453,7 @@
 [proxy.services]
 # One key per service, set as in the examples above. Unset, a service uses [proxy] url.
 # Trackers: red, ops, dic
-# Metadata sources: qobuz, tidal, bandcamp, deezer, beatport, discogs, apple_music
+# Metadata sources: qobuz, tidal, bandcamp, deezer, beatport, discogs, apple_music, musicbrainz
 # Image hosts: catbox, imgbb, oeimg, ptscreens, ra
 # red = "socks5://host:1080"
 # ops = "socks5://host:1080"
@@ -458,6 +465,7 @@
 # beatport = "socks5://host:1080"
 # discogs = "socks5://host:1080"
 # apple_music = "socks5://host:1080"
+# musicbrainz = "socks5://host:1080"
 # catbox = "socks5://host:1080"
 # imgbb = "socks5://host:1080"
 # oeimg = "socks5://host:1080"

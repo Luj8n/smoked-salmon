@@ -1,20 +1,20 @@
 album = "Various Artists, Pulp Fiction (soundtrack)"
-why = "A various-artists soundtrack with dialogue tracks: Deezer and MusicBrainz credit the actors; Discogs has 'No Artist' and makes some performers producers."
+why = "A various-artists soundtrack with dialogue tracks: Deezer and MusicBrainz credit the actors; Discogs has 'No Artist' and credits some performers as producers too."
 edition = "Geffen 2019 digital, 20 tracks (Deezer 89920242 = MusicBrainz 729642fc by barcode); Discogs 1347833 is master 17468's main release (1994 MCA CD, 16 tracks)"
-known_wrong = []
+known_wrong = ["merge-picard: '[dialogue]', MusicBrainz's special-purpose artist, a main on the dialogue tracks; 'Samuel L. Jackson and John Travolta' one main on 1.3 and 1.18, where the merge splits them"]
 verified_stages = ["discogs", "merge"]
 files_from = "deezer"
 
 [sources]
 deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
-musicbrainz = "ws/2 release XML with salmon's includes, trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
 discogs = "the public API's release (no token), trimmed to what the parser reads"
-qobuz = "the API's album, credit fields only, in the API's shape, trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
 tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
 
 [right]
-not_main = ["No Artist"]
-how_we_know = "'No Artist' is Discogs' placeholder for a track with no artist; no other store has it"
+not_main = ["No Artist", "[dialogue]"]
+how_we_know = "'No Artist' is Discogs' placeholder for a track with no artist; no other store has it; '[dialogue]' is MusicBrainz's special-purpose artist for a dialogue track, which Picard writes into ARTIST"
 
 [today.deezer]
 release = ["Tim Roth (main)", "Amanda Plummer (main)", "Dick Dale And His Del-Tones (main)", "John Travolta (main)", "Samuel L. Jackson (main)", "Kool & The Gang (main)", "Al Green (main)", "The Tornadoes (main)", "Ricky Nelson (main)", "Dusty Springfield (main)", "Maria De Medeiros (main)", "Bruce Willis (main)", "The Centurians (main)", "Jerome Patrick Hoban (main)", "Chuck Berry (main)", "Urge Overkill (main)", "Maria McKee (main)", "Peter Greene (main)", "Duane Whitaker (main)", "The Revels (main)", "The Statler Brothers (main)", "The Lively Ones (main)"]
@@ -33,8 +33,14 @@ release = ["Tim Roth (main)", "Amanda Plummer (main)", "Dick Dale and His Del-To
 tracks = 20
 
 [today.merge]
-release = ["Tim Roth (main)", "Amanda Plummer (main)", "Dick Dale And His Del-Tones (main)", "Dick Dale & His Del-Tones (main)", "Jim Monsour (producer)", "John Travolta (main)", "Samuel L. Jackson (main)", "Kool & The Gang (main)", "Al Green (main)", "Willie Mitchell (producer)", "The Tornadoes (main)", "Bob Irwin (producer)", "Ricky Nelson (main)", "Jimmie Haskell (producer)", "Ozzie Nelson (producer)", "Ricky Nelson (producer)", "Dusty Springfield (main)", "Arif Mardin (producer)", "Jerry Wexler (producer)", "Tom Dowd (producer)", "Maria De Medeiros (main)", "Bruce Willis (main)", "The Centurians (main)", "Bob Keene (producer)", "Jerome Patrick Hoban (main)", "Chuck Berry (main)", "Urge Overkill (main)", "Kramer (producer)", "Urge Overkill (producer)", "Maria McKee (main)", "Bruce Brody (producer)", "Maria McKee (producer)", "Peter Greene (main)", "Duane Whitaker (main)", "The Revels (main)", "Bill Wenzel (producer)", "The Statler Brothers (main)", "Jerry Kennedy (producer)", "The Lively Ones (main)"]
+release = ["Tim Roth (main)", "Amanda Plummer (main)", "Dick Dale And His Del-Tones (main)", "Jim Monsour (producer)", "John Travolta (main)", "Samuel L. Jackson (main)", "Kool & The Gang (main)", "Al Green (main)", "Willie Mitchell (producer)", "The Tornadoes (main)", "Bob Irwin (producer)", "Ricky Nelson (main)", "Jimmie Haskell (producer)", "Ozzie Nelson (producer)", "Ricky Nelson (producer)", "Dusty Springfield (main)", "Arif Mardin (producer)", "Jerry Wexler (producer)", "Tom Dowd (producer)", "Maria De Medeiros (main)", "Bruce Willis (main)", "The Centurians (main)", "Bob Keene (producer)", "Jerome Patrick Hoban (main)", "Chuck Berry (main)", "Urge Overkill (main)", "Kramer (producer)", "Urge Overkill (producer)", "Maria McKee (main)", "Bruce Brody (producer)", "Maria McKee (producer)", "Peter Greene (main)", "Duane Whitaker (main)", "The Revels (main)", "Bill Wenzel (producer)", "The Statler Brothers (main)", "Jerry Kennedy (producer)", "The Lively Ones (main)"]
 tracks = 20
+credits = ["1.1: Tim Roth (main), Amanda Plummer (main)", "1.2: Dick Dale And His Del-Tones (main), Jim Monsour (producer)", "1.3: John Travolta (main), Samuel L. Jackson (main)", "1.4: Kool & The Gang (main)", "1.5: Al Green (main), Willie Mitchell (producer)", "1.6: The Tornadoes (main), Bob Irwin (producer)", "1.7: Ricky Nelson (main), Jimmie Haskell (producer), Ozzie Nelson (producer), Ricky Nelson (producer)", "1.8: Dusty Springfield (main), Arif Mardin (producer), Jerry Wexler (producer), Tom Dowd (producer)", "1.9: Maria De Medeiros (main), Bruce Willis (main)", "1.10: The Centurians (main), Bob Keene (producer)", "1.11: Jerome Patrick Hoban (main)", "1.12: Chuck Berry (main)", "1.13: Urge Overkill (main), Kramer (producer), Urge Overkill (producer)", "1.14: Maria McKee (main), Bruce Brody (producer), Maria McKee (producer)", "1.15: Peter Greene (main), Duane Whitaker (main)", "1.16: The Revels (main), Bill Wenzel (producer)", "1.17: The Statler Brothers (main), Jerry Kennedy (producer)", "1.18: John Travolta (main), Samuel L. Jackson (main)", "1.19: The Lively Ones (main)", "1.20: Samuel L. Jackson (main)"]
+
+[today.merge-picard]
+release = ["[dialogue] (main)", "Tim Roth (main)", "Amanda Plummer (main)", "Dick Dale and His Del‐Tones (main)", "Jim Monsour (producer)", "Samuel L. Jackson and John Travolta (main)", "Kool & The Gang (main)", "Al Green (main)", "Willie Mitchell (producer)", "The Tornadoes (main)", "Bob Irwin (producer)", "Ricky Nelson (main)", "Jimmie Haskell (producer)", "Ozzie Nelson (producer)", "Ricky Nelson (producer)", "Dusty Springfield (main)", "Arif Mardin (producer)", "Jerry Wexler (producer)", "Tom Dowd (producer)", "Maria De Medeiros (main)", "Bruce Willis (main)", "The Centurions (main)", "Bob Keene (producer)", "Jerome Patrick Hoban (main)", "Chuck Berry (main)", "Urge Overkill (main)", "Kramer (producer)", "Urge Overkill (producer)", "Maria McKee (main)", "Bruce Brody (producer)", "Maria McKee (producer)", "Peter Greene (main)", "Duane Whitaker (main)", "The Revels (main)", "Bill Wenzel (producer)", "The Statler Brothers (main)", "Jerry Kennedy (producer)", "The Lively Ones (main)", "Samuel L. Jackson (main)"]
+tracks = 20
+credits = ["1.1: [dialogue] (main), Tim Roth (main), Amanda Plummer (main)", "1.2: Dick Dale and His Del‐Tones (main), Jim Monsour (producer)", "1.3: Samuel L. Jackson and John Travolta (main)", "1.4: Kool & The Gang (main)", "1.5: Al Green (main), Willie Mitchell (producer)", "1.6: The Tornadoes (main), Bob Irwin (producer)", "1.7: Ricky Nelson (main), Jimmie Haskell (producer), Ozzie Nelson (producer), Ricky Nelson (producer)", "1.8: Dusty Springfield (main), Arif Mardin (producer), Jerry Wexler (producer), Tom Dowd (producer)", "1.9: [dialogue] (main), Maria De Medeiros (main), Bruce Willis (main)", "1.10: The Centurions (main), Bob Keene (producer)", "1.11: [dialogue] (main), Jerome Patrick Hoban (main)", "1.12: Chuck Berry (main)", "1.13: Urge Overkill (main), Kramer (producer), Urge Overkill (producer)", "1.14: Maria McKee (main), Bruce Brody (producer), Maria McKee (producer)", "1.15: [dialogue] (main), Peter Greene (main), Duane Whitaker (main)", "1.16: The Revels (main), Bill Wenzel (producer)", "1.17: The Statler Brothers (main), Jerry Kennedy (producer)", "1.18: [dialogue] (main), Samuel L. Jackson and John Travolta (main)", "1.19: The Lively Ones (main)", "1.20: [dialogue] (main), Samuel L. Jackson (main)"]
 
 # The files' tags.
 # Constructed from Deezer data, not copied from anyone's files: the case's own
@@ -241,7 +247,234 @@ album = ["Pulp Fiction (Music From The Motion Picture)"]
 albumartist = ["Various Artists"]
 date = ["2019-03-15"]
 
-# What each store sent, trimmed to what salmon's parser reads.
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the case's MusicBrainz recording, not copied from anyone's
+# files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Pumpkin and Honey Bunny"]
+artist = ["[dialogue]"]
+artists = ["[dialogue]"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Misirlou (single version)"]
+artist = ["Dick Dale and His Del‐Tones"]
+artists = ["Dick Dale and His Del‐Tones"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Royale With Cheese"]
+artist = ["Samuel L. Jackson and John Travolta"]
+artists = ["Samuel L. Jackson", "John Travolta"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Jungle Boogie"]
+artist = ["Kool & the Gang"]
+artists = ["Kool & the Gang"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Let’s Stay Together"]
+artist = ["Al Green"]
+artists = ["Al Green"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["Bustin’ Surfboards (single version)"]
+artist = ["The Tornadoes"]
+artists = ["The Tornadoes"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Lonesome Town"]
+artist = ["Ricky Nelson"]
+artists = ["Ricky Nelson"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Son of a Preacher Man"]
+artist = ["Dusty Springfield"]
+artists = ["Dusty Springfield"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Zed’s Dead Baby"]
+artist = ["[dialogue]"]
+artists = ["[dialogue]"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Bullwinkle, Part 2"]
+artist = ["The Centurions"]
+artists = ["The Centurions"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["Jack Rabbit Slims Twist Contest"]
+artist = ["[dialogue]"]
+artists = ["[dialogue]"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "12.flac"
+tracknumber = ["12"]
+discnumber = ["1"]
+title = ["You Never Can Tell (1964 single version) [mono]"]
+artist = ["Chuck Berry"]
+artists = ["Chuck Berry"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "13.flac"
+tracknumber = ["13"]
+discnumber = ["1"]
+title = ["Girl, You’ll Be a Woman Soon"]
+artist = ["Urge Overkill"]
+artists = ["Urge Overkill"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "14.flac"
+tracknumber = ["14"]
+discnumber = ["1"]
+title = ["If Love Is a Red Dress (Hang Me in Rags)"]
+artist = ["Maria McKee"]
+artists = ["Maria McKee"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "15.flac"
+tracknumber = ["15"]
+discnumber = ["1"]
+title = ["Bring Out the Gimp"]
+artist = ["[dialogue]"]
+artists = ["[dialogue]"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "16.flac"
+tracknumber = ["16"]
+discnumber = ["1"]
+title = ["Comanche (single version)"]
+artist = ["The Revels"]
+artists = ["The Revels"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "17.flac"
+tracknumber = ["17"]
+discnumber = ["1"]
+title = ["Flowers on the Wall"]
+artist = ["The Statler Brothers"]
+artists = ["The Statler Brothers"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "18.flac"
+tracknumber = ["18"]
+discnumber = ["1"]
+title = ["Personality Goes a Long Way"]
+artist = ["[dialogue]"]
+artists = ["[dialogue]"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "19.flac"
+tracknumber = ["19"]
+discnumber = ["1"]
+title = ["Surf Rider"]
+artist = ["The Lively Ones"]
+artists = ["The Lively Ones"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+[[picard_track]]
+file = "20.flac"
+tracknumber = ["20"]
+discnumber = ["1"]
+title = ["Ezekiel 25:17"]
+artist = ["[dialogue]"]
+artists = ["[dialogue]"]
+album = ["Pulp Fiction: Music From the Motion Picture"]
+albumartist = ["Various Artists"]
+date = ["2019-03-15"]
+
+# What each store sent, trimmed as [sources] says.
 [stores]
 deezer = '''
 {
@@ -633,10 +866,7 @@ deezer = '''
  ]
 }
 '''
-musicbrainz = '''
-<?xml version='1.0' encoding='utf-8'?>
-<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><release id="729642fc-cd24-416d-9f14-4611b04a0614"><title>Pulp Fiction: Music From the Motion Picture</title><artist-credit><name-credit><artist><name>Various Artists</name></artist></name-credit></artist-credit><release-group type="Soundtrack"><title>Pulp Fiction: Music From the Motion Picture</title><first-release-date>1994-09-26</first-release-date><artist-credit><name-credit><artist><name>Various Artists</name></artist></name-credit></artist-credit></release-group><date>2019-03-15</date><release-event-list><release-event><date>2019-03-15</date></release-event></release-event-list><cover-art-archive><front>true</front></cover-art-archive><label-info-list><label-info><label><name>Geffen</name></label></label-info></label-info-list><medium-list><medium><position>1</position><track-list><track><position>1</position><number>1</number><artist-credit><name-credit><artist><name>[dialogue]</name></artist></name-credit></artist-credit><recording><title>Pumpkin and Honey Bunny</title><artist-credit><name-credit><artist><name>Tim Roth</name></artist></name-credit><name-credit><artist><name>Amanda Plummer</name></artist></name-credit></artist-credit><first-release-date>2005-12-01</first-release-date></recording></track><track><position>2</position><number>2</number><recording><title>Misirlou (single version)</title><artist-credit><name-credit><artist><name>Dick Dale and His Del‐Tones</name></artist></name-credit></artist-credit><first-release-date>2019-03-15</first-release-date></recording></track><track><position>3</position><number>3</number><recording><title>Royale With Cheese</title><artist-credit><name-credit><artist><name>Samuel L. Jackson</name></artist></name-credit><name-credit><artist><name>John Travolta</name></artist></name-credit></artist-credit><first-release-date>1994-09-26</first-release-date></recording></track><track><position>4</position><number>4</number><recording><title>Jungle Boogie</title><artist-credit><name-credit><artist><name>Kool &amp; the Gang</name></artist></name-credit></artist-credit><first-release-date>1973-09-09</first-release-date></recording></track><track><position>5</position><number>5</number><recording><title>Let’s Stay Together</title><artist-credit><name-credit><artist><name>Al Green</name></artist></name-credit></artist-credit><first-release-date>1971-11</first-release-date></recording></track><track><position>6</position><number>6</number><title>Bustin’ Surfboards (single version)</title><recording><title>Bustin’ Surfboards</title><artist-credit><name-credit><artist><name>The Tornadoes</name></artist></name-credit></artist-credit><first-release-date>1963</first-release-date></recording></track><track><position>7</position><number>7</number><recording><title>Lonesome Town</title><artist-credit><name-credit><name>Ricky Nelson</name><artist><name>Rick Nelson</name></artist></name-credit></artist-credit><first-release-date>1958-09-29</first-release-date></recording></track><track><position>8</position><number>8</number><recording><title>Son of a Preacher Man</title><artist-credit><name-credit><artist><name>Dusty Springfield</name></artist></name-credit></artist-credit><first-release-date>1968-11-08</first-release-date></recording></track><track><position>9</position><number>9</number><artist-credit><name-credit><artist><name>[dialogue]</name></artist></name-credit></artist-credit><recording><title>Zed’s Dead Baby</title><artist-credit><name-credit><artist><name>Maria de Medeiros</name></artist></name-credit><name-credit><artist><name>Bruce Willis</name></artist></name-credit></artist-credit><first-release-date>2005-12-01</first-release-date></recording></track><track><position>10</position><number>10</number><title>Bullwinkle, Part 2</title><recording><title>Bullwinkle Part II</title><artist-credit><name-credit><artist><name>The Centurions</name></artist></name-credit></artist-credit><first-release-date>1963</first-release-date></recording></track><track><position>11</position><number>11</number><artist-credit><name-credit><artist><name>[dialogue]</name></artist></name-credit></artist-credit><recording><title>Jack Rabbit Slims Twist Contest</title><artist-credit><name-credit><artist><name>Jerome Patrick Hoban</name></artist></name-credit></artist-credit><first-release-date>2005-12-01</first-release-date></recording></track><track><position>12</position><number>12</number><title>You Never Can Tell (1964 single version) [mono]</title><recording><title>You Never Can Tell</title><artist-credit><name-credit><artist><name>Chuck Berry</name></artist></name-credit></artist-credit><first-release-date>1964-07</first-release-date></recording></track><track><position>13</position><number>13</number><recording><title>Girl, You’ll Be a Woman Soon</title><artist-credit><name-credit><artist><name>Urge Overkill</name></artist></name-credit></artist-credit><first-release-date>1992</first-release-date></recording></track><track><position>14</position><number>14</number><recording><title>If Love Is a Red Dress (Hang Me in Rags)</title><artist-credit><name-credit><artist><name>Maria McKee</name></artist></name-credit></artist-credit><first-release-date>1993</first-release-date></recording></track><track><position>15</position><number>15</number><artist-credit><name-credit><artist><name>[dialogue]</name></artist></name-credit></artist-credit><recording><title>Bring Out the Gimp</title><artist-credit><name-credit><artist><name>Peter Greene</name></artist></name-credit><name-credit><artist><name>Duane Whitaker</name></artist></name-credit></artist-credit><first-release-date>2005-12-01</first-release-date></recording></track><track><position>16</position><number>16</number><title>Comanche (single version)</title><recording><title>Comanche</title><artist-credit><name-credit><artist><name>The Revels</name></artist></name-credit></artist-credit><first-release-date>1961</first-release-date></recording></track><track><position>17</position><number>17</number><recording><title>Flowers on the Wall</title><artist-credit><name-credit><artist><name>The Statler Brothers</name></artist></name-credit></artist-credit><first-release-date>1966-04</first-release-date></recording></track><track><position>18</position><number>18</number><artist-credit><name-credit><artist><name>[dialogue]</name></artist></name-credit></artist-credit><recording><title>Personality Goes a Long Way</title><artist-credit><name-credit><artist><name>John Travolta</name></artist></name-credit><name-credit><artist><name>Samuel L. Jackson</name></artist></name-credit></artist-credit><first-release-date>1994-09-26</first-release-date></recording></track><track><position>19</position><number>19</number><recording><title>Surf Rider</title><artist-credit><name-credit><artist><name>The Lively Ones</name></artist></name-credit></artist-credit><first-release-date>1963</first-release-date></recording></track><track><position>20</position><number>20</number><artist-credit><name-credit><artist><name>[dialogue]</name></artist></name-credit></artist-credit><recording><title>Ezekiel 25:17</title><artist-credit><name-credit><artist><name>Samuel L. Jackson</name></artist></name-credit></artist-credit><first-release-date>1994-09-26</first-release-date></recording></track></track-list></medium></medium-list></release></metadata>
-'''
+musicbrainz = "729642fc-cd24-416d-9f14-4611b04a0614"
 discogs = '''
 {
  "id": 1347833,
@@ -1467,8 +1697,10 @@ qobuz = '''
  "artist": {
   "name": "Various Artists"
  },
+ "artists": [],
  "genres_list": [
-  "Film Soundtracks"
+  "Film",
+  "Film→Bandes originales de films"
  ],
  "image": {
   "large": "https://example.invalid/cover.jpg"
@@ -1479,10 +1711,10 @@ qobuz = '''
     "title": "Pumpkin And Honey Bunny",
     "version": "Dialogue Excerpt From \"Pulp Fiction\"",
     "track_number": 1,
-    "performers": "Tim Roth, MainArtist, SpokenWord - Amanda Plummer, MainArtist, SpokenWord - Jim Monsour, Producer - Quentin Tarantino, ComposerLyricist",
     "performer": {
      "name": "Tim Roth"
-    }
+    },
+    "performers": "Tim Roth, MainArtist, SpokenWord - Amanda Plummer, MainArtist, SpokenWord - Jim Monsour, Producer - Quentin Tarantino, ComposerLyricist"
    },
    {
     "title": "Misirlou",
@@ -1496,19 +1728,19 @@ qobuz = '''
     "title": "Royale With Cheese",
     "version": "Dialogue Excerpt From \"Pulp Fiction\"",
     "track_number": 3,
-    "performers": "John Travolta, MainArtist, SpokenWord - Samuel L. Jackson, MainArtist, SpokenWord - Quentin Tarantino, ComposerLyricist",
     "performer": {
      "name": "John Travolta"
-    }
+    },
+    "performers": "John Travolta, MainArtist, SpokenWord - Samuel L. Jackson, MainArtist, SpokenWord - Quentin Tarantino, ComposerLyricist"
    },
    {
     "title": "Jungle Boogie",
     "version": null,
     "track_number": 4,
-    "performers": "Kool & The Gang, MainArtist - Kool & The Gang Enterprises, Inc., Producer, RecordingArranger - Jeff Lesser, Engineer - Harvey Goldberg, Engineer - Donald Boyce, BackgroundVocalist, Vocalist, ComposerLyricist - Jay Landers, Other - Christopher B. Pearman, Other - Elliot Lurie, Other - Dennis Ronald Thomas, Vocalist, ComposerLyricist - Something Sweet, BackgroundVocalist - Ronald Bell, Vocalist - Robert Bell, Vocalist, ComposerLyricist - George Brown, Vocalist, ComposerLyricist - Amir Bayyan, Vocalist - Claydes Smith, Vocalist, ComposerLyricist - Caldwell MacMillan, Vocalist - Kevin W. Lassiter, Vocalist - Clifford Adams, Vocalist - Ricky West, Vocalist - Larry Gittens, Vocalist - Robert Spike Mickens, ComposerLyricist - Richard Westfield, ComposerLyricist - Ronald Nathan Bell, ComposerLyricist",
     "performer": {
      "name": "Kool & The Gang"
-    }
+    },
+    "performers": "Kool & The Gang, MainArtist - Kool & The Gang Enterprises, Inc., Producer, RecordingArranger - Jeff Lesser, Engineer - Harvey Goldberg, Engineer - Donald Boyce, BackgroundVocalist, Vocalist, ComposerLyricist - Jay Landers, Other - Christopher B. Pearman, Other - Elliot Lurie, Other - Dennis Ronald Thomas, Vocalist, ComposerLyricist - Something Sweet, BackgroundVocalist - Ronald Bell, Vocalist - Robert Bell, Vocalist, ComposerLyricist - George Brown, Vocalist, ComposerLyricist - Amir Bayyan, Vocalist - Claydes Smith, Vocalist, ComposerLyricist - Caldwell MacMillan, Vocalist - Kevin W. Lassiter, Vocalist - Clifford Adams, Vocalist - Ricky West, Vocalist - Larry Gittens, Vocalist - Robert Spike Mickens, ComposerLyricist - Richard Westfield, ComposerLyricist - Ronald Nathan Bell, ComposerLyricist"
    },
    {
     "title": "Let's Stay Together",
@@ -1530,10 +1762,10 @@ qobuz = '''
     "title": "Lonesome Town",
     "version": "Single Version",
     "track_number": 7,
-    "performers": "Ricky Nelson, MainArtist, Producer - Ozzie Nelson, Producer - Jimmie Haskell, Producer - BAKER KNIGHT, ComposerLyricist",
     "performer": {
      "name": "Ricky Nelson"
-    }
+    },
+    "performers": "Ricky Nelson, MainArtist, Producer - Ozzie Nelson, Producer - Jimmie Haskell, Producer - BAKER KNIGHT, ComposerLyricist"
    },
    {
     "title": "Son Of A Preacher Man",
@@ -1547,10 +1779,10 @@ qobuz = '''
     "title": "Zed's Dead Baby",
     "version": "Dialogue Excerpt From \"Pulp Fiction\"",
     "track_number": 9,
-    "performers": "Maria de Medeiros, MainArtist, SpokenWord - Bruce Willis, MainArtist, SpokenWord - Quentin Tarantino, ComposerLyricist",
     "performer": {
      "name": "Maria de Medeiros"
-    }
+    },
+    "performers": "Maria de Medeiros, MainArtist, SpokenWord - Bruce Willis, MainArtist, SpokenWord - Quentin Tarantino, ComposerLyricist"
    },
    {
     "title": "Bullwinkle",
@@ -1564,19 +1796,19 @@ qobuz = '''
     "title": "Jack Rabbit Slims Twist Contest",
     "version": "Dialogue Excerpt From \"Pulp Fiction\"",
     "track_number": 11,
-    "performers": "Jerome Patrick Hoban, MainArtist - Quentin Tarantino, Producer, ComposerLyricist",
     "performer": {
      "name": "Jerome Patrick Hoban"
-    }
+    },
+    "performers": "Jerome Patrick Hoban, MainArtist - Quentin Tarantino, Producer, ComposerLyricist"
    },
    {
     "title": "You Never Can Tell",
     "version": "1964 Single Version",
     "track_number": 12,
-    "performers": "Chuck Berry, MainArtist, Vocalist, ComposerLyricist - Phil Chess, Producer - Leonard Chess, Producer",
     "performer": {
      "name": "Chuck Berry"
-    }
+    },
+    "performers": "Chuck Berry, MainArtist, Vocalist, ComposerLyricist - Phil Chess, Producer - Leonard Chess, Producer"
    },
    {
     "title": "Girl, You'll Be A Woman Soon",
@@ -1590,19 +1822,19 @@ qobuz = '''
     "title": "If Love Is A Red Dress (Hang Me In Rags)",
     "version": "Acoustic Demo Version",
     "track_number": 14,
-    "performers": "Maria McKee, MainArtist, Producer, ComposerLyricist - Bruce Bennett Brody, Producer",
     "performer": {
      "name": "Maria McKee"
-    }
+    },
+    "performers": "Maria McKee, MainArtist, Producer, ComposerLyricist - Bruce Bennett Brody, Producer"
    },
    {
     "title": "Bring Out The Gimp",
     "version": "Dialogue Excerpt From \"Pulp Fiction\"",
     "track_number": 15,
-    "performers": "Peter Greene, MainArtist, SpokenWord - Duane Whitaker, MainArtist, SpokenWord - Quentin Tarantino, ComposerLyricist",
     "performer": {
      "name": "Peter Greene"
-    }
+    },
+    "performers": "Peter Greene, MainArtist, SpokenWord - Duane Whitaker, MainArtist, SpokenWord - Quentin Tarantino, ComposerLyricist"
    },
    {
     "title": "Comanche",
@@ -1616,19 +1848,19 @@ qobuz = '''
     "title": "Flowers On The Wall",
     "version": "1975 Version",
     "track_number": 17,
-    "performers": "The Statler Brothers, MainArtist - Jerry Kennedy, Producer - Tom Sparkman, Engineer - Lewis De Witt, ComposerLyricist",
     "performer": {
      "name": "The Statler Brothers"
-    }
+    },
+    "performers": "The Statler Brothers, MainArtist - Jerry Kennedy, Producer - Tom Sparkman, Engineer - Lewis De Witt, ComposerLyricist"
    },
    {
     "title": "Personality Goes A Long Way",
     "version": "Dialogue Excerpt From \"Pulp Fiction\"",
     "track_number": 18,
-    "performers": "John Travolta, MainArtist, SpokenWord - Samuel L. Jackson, MainArtist, SpokenWord - Quentin Tarantino, ComposerLyricist",
     "performer": {
      "name": "John Travolta"
-    }
+    },
+    "performers": "John Travolta, MainArtist, SpokenWord - Samuel L. Jackson, MainArtist, SpokenWord - Quentin Tarantino, ComposerLyricist"
    },
    {
     "title": "Surf Rider",
@@ -1642,10 +1874,10 @@ qobuz = '''
     "title": "Ezekiel 25:17",
     "version": "Dialogue Excerpt From \"Pulp Fiction\"",
     "track_number": 20,
-    "performers": "Samuel L. Jackson, MainArtist - Quentin Tarantino, ComposerLyricist",
     "performer": {
      "name": "Samuel L. Jackson"
-    }
+    },
+    "performers": "Samuel L. Jackson, MainArtist - Quentin Tarantino, ComposerLyricist"
    }
   ]
  }

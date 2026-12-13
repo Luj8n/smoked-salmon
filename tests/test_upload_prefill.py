@@ -207,6 +207,20 @@ def test_a_store_suffix_on_the_title_and_a_joint_artist_credit_still_match() -> 
     assert metadata_mod.suggest_choice(choices, results, rls_data, 2, None) == "1"
 
 
+@pytest.mark.parametrize("album", ["Album – EP", "Album \u2014 Single", "Album - E.P.", "Album (E.P.)"])
+def test_a_result_whose_title_ends_in_any_release_type_marker_matches(album: str) -> None:
+    choices, results = _search(("Apple Music", "am", _ident(album=album)))
+
+    assert metadata_mod.suggest_choice(choices, results, _rls_data(), 2, None) == "1"
+
+
+@pytest.mark.parametrize(("album", "matches"), [("Album (Single)", True), ("Album [EP]", True), ("Album EP", False)])
+def test_as_before_a_bracketed_marker_matches_and_a_bare_ep_is_a_name(album: str, matches: bool) -> None:
+    choices, results = _search(("Apple Music", "am", _ident(album=album)))
+
+    assert metadata_mod.suggest_choice(choices, results, _rls_data(), 2, None) == ("1" if matches else None)
+
+
 @pytest.mark.parametrize(
     "ident",
     [
@@ -400,6 +414,20 @@ def test_no_single_matching_group_leaves_a_new_group_the_default(results, releas
     assert dupe_checker.suggest_group(results, release) == ""
 
 
+@pytest.mark.parametrize(
+    ("ours", "group"),
+    [("Album - EP", "Album"), ("Album (EP)", "Album"), ("Album – Single", "Album"), ("Album", "Album (Single)")],
+)
+def test_a_release_type_set_apart_at_the_end_of_either_title_is_no_part_of_it(ours: str, group: str) -> None:
+    assert dupe_checker.suggest_group([_result(1, name=group)], _rls_data(title=ours)) == "1"
+
+
+@pytest.mark.parametrize(("ours", "group"), [("Album EP", "Album"), ("Album", "Album Single"), ("Album E.P.", "Album")])
+def test_as_before_a_bare_release_type_is_part_of_the_title(ours: str, group: str) -> None:
+    # A bare "EP" or "Single" may be the name's own word: the group is listed, and a new group is the default.
+    assert dupe_checker.suggest_group([_result(1, name=group)], _rls_data(title=ours)) == ""
+
+
 def test_a_remaster_defaults_to_the_group_of_its_original_year() -> None:
     results = [_result(1, year=2023), _result(2, year=2018)]
 
@@ -421,6 +449,82 @@ def test_a_group_of_another_year_than_our_group_year_is_no_default() -> None:
     assert dupe_checker.suggest_group([_result(1, year=2017)], release) == ""
     # The edition year alone does not match when the group year says otherwise.
     assert dupe_checker.suggest_group([_result(1, year=2023)], _rls_data(year="2023", group_year="2018")) == ""
+
+
+_HAYDN_ARTIST = "Joseph Haydn performed by Austro-Hungarian Haydn Orchestra under Ádám Fischer"
+
+
+def _classical(title: str = "Haydn: Complete Symphonies", **overrides: Any) -> dict[str, Any]:
+    artists = [
+        ("Austro-Hungarian Haydn Orchestra", "main"),
+        ("Joseph Haydn", "composer"),
+        ("Ádám Fischer", "conductor"),
+    ]
+    return _rls_data(artists=artists, title=title, year="2002", group_year="2002", **overrides)
+
+
+def _haydn(group_id: int = 1, name: str = "Complete Symphonies", artist: str = _HAYDN_ARTIST) -> dict:
+    return _result(group_id, name=name, year=2002, artist=artist)
+
+
+def test_a_classical_group_named_without_the_composer_prefix_is_the_default() -> None:
+    assert dupe_checker.suggest_group([_haydn()], _classical()) == "1"
+
+
+def test_a_classical_group_named_with_the_composer_prefix_is_the_default() -> None:
+    assert (
+        dupe_checker.suggest_group([_haydn(name="Haydn: Complete Symphonies")], _classical("Complete Symphonies"))
+        == "1"
+    )
+    assert dupe_checker.suggest_group([_haydn(name="Joseph Haydn: Complete Symphonies")], _classical()) == "1"
+
+
+def test_a_classical_credit_without_a_conductor_matches() -> None:
+    artist = "Joseph Haydn performed by Austro-Hungarian Haydn Orchestra"
+
+    assert dupe_checker.suggest_group([_haydn(artist=artist)], _classical()) == "1"
+
+
+def test_a_classical_credit_of_another_composer_with_the_same_surname_is_no_default() -> None:
+    artist = "Michael Haydn performed by Austro-Hungarian Haydn Orchestra under Ádám Fischer"
+
+    assert dupe_checker.suggest_group([_haydn(artist=artist)], _classical()) == ""
+
+
+def test_a_classical_credit_of_various_performers_is_no_default() -> None:
+    artist = "Joseph Haydn performed by Various Artists under Ádám Fischer"
+
+    assert dupe_checker.suggest_group([_haydn(artist=artist)], _classical()) == ""
+
+
+def test_various_artists_in_both_credits_names_nobody() -> None:
+    release = _classical()
+    release["artists"] = [("Various Artists", "main"), ("Joseph Haydn", "composer")]
+    artist = "Joseph Haydn performed by Various Artists"
+
+    assert dupe_checker.suggest_group([_haydn(artist=artist)], release) == ""
+
+
+def test_a_composer_prefix_is_dropped_only_for_a_composer_of_our_release() -> None:
+    # Same artist and year on both sides: only the title rule decides.
+    no_composer = _rls_data(title="Haydn: Complete Symphonies")
+    assert dupe_checker.suggest_group([_result(1, name="Complete Symphonies")], no_composer) == ""
+    with_composer = _rls_data(
+        title="Haydn: Complete Symphonies", artists=[("Artist", "main"), ("Joseph Haydn", "composer")]
+    )
+    assert dupe_checker.suggest_group([_result(1, name="Complete Symphonies")], with_composer) == "1"
+
+
+def test_a_prefix_that_is_not_a_composer_is_not_dropped() -> None:
+    release = _rls_data(title="Live: Album", artists=[("Artist", "main"), ("Joseph Haydn", "composer")])
+
+    assert dupe_checker.suggest_group([_result(1, name="Album")], release) == ""
+
+
+def test_two_classical_matches_are_no_default() -> None:
+    results = [_haydn(1), _haydn(2, name="Haydn: Complete Symphonies")]
+
+    assert dupe_checker.suggest_group(results, _classical()) == ""
 
 
 def _site(**kw: Any) -> Any:

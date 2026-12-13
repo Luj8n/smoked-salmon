@@ -1,52 +1,66 @@
 album = "Lady Gaga, The Remix"
 why = "A remix album: a remixer on every track, the original singer the only main; two tracks keep their singles' featured guests."
 edition = "The 10-track US edition, Streamline/Interscope 2010 (Deezer 2383521 = MusicBrainz ec3baf33 by barcode, digital; Discogs 2384351, the US CD with the same barcode). Chosen because all three stores carry it under one UPC; the 17-track international edition is another release. Qobuz ow9fz03z2krna has the same UPC and the same 10 tracks."
-known_wrong = ["merge: remixers inferred from mix titles can duplicate or misname the credited remixers", "output: no REMIXER on 'Eh, Eh' or 'Dance In The Dark'"]
+known_wrong = ["MusicBrainz parse: no remixer on 'Poker Face' and 'The Fame', both Guéna LG's on the sleeve, as MusicBrainz's recordings state none and their titles name only the mixes ('LLG vs. GLG Radio Mix', 'Glam as You')"]
 verified_stages = ["merge", "output", "output-guests-in-title"]
 files_from = "deezer"
 output = true
 
 [sources]
 deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
-musicbrainz = "ws/2 release XML with salmon's includes, trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
 discogs = "the public API's release (no token), trimmed to what the parser reads"
-qobuz = "the API's album, credit fields only, in the API's shape, trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
 tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
 
 [right]
 release_main = ["Lady Gaga"]
-not_main = ["Richard Vission", "Richard \"Humpty\" Vission", "Guena LG", "Chew Fu", "Chew-Fu Phat", "Frankmusik", "FrankMusik", "Stuart Price", "Starsmith", "Passion Pit", "The Sound of Arrows", "The Sound Of Arrows", "Monarchy", "Colby O'Donis", "Colby O’Donis", "Marilyn Manson", "Beyoncé"]
-how_we_know = "Deezer, MusicBrainz, Discogs and Qobuz all give Lady Gaga alone as the release's artist and the singles' guests as featured; D1 keeps remixers out of ARTIST"
-open = "the remixers' exact set and name forms: Discogs credits them as remixers, Deezer as featured artists, MusicBrainz only in the titles, each spelling some differently"
+not_main = ["Richard Vission", "Guéna LG", "Chew Fu", "FrankMusik", "Stuart Price", "Starsmith", "Passion Pit", "Sound of Arrows", "Monarchy", "Colby O'Donis", "Marilyn Manson", "Beyoncé"]
+remixers = ["Richard Vission", "Guéna LG", "Chew Fu", "FrankMusik", "Stuart Price", "Starsmith", "Passion Pit", "Sound of Arrows", "Monarchy"]
+how_we_know = "The front cover credits Lady Gaga alone, and the back cover (the US CD, scans on Discogs release 2384351) names each remix, with 'FEAT.' only on LoveGame (Marilyn Manson) and Telephone (Beyoncé), the sleeve's two guests. The booklet credits 'Remix and additional production by' Guéna LG (The Fame), Starsmith, Passion Pit, Sound of Arrows and Monarchy; the booklet page for tracks 1 to 5 isn't scanned, and the US LP's back (Discogs release 2404726), small print read from a low-resolution scan, gives Richard Vission, Guéna LG (Poker Face), Chew Fu, FrankMusik (credited 'Frankmuzik' in the remix's title and on Discogs) and Stuart Price. The stores' other spellings are name forms. Deezer, Qobuz (Vocalist, FeaturedArtist) and MusicBrainz's track credit name Colby O'Donis featured on Just Dance; the sleeve and Discogs don't, so whether he is a guest here is left undecided (guests are not judged yet). No store credits him as a main. Deezer, MusicBrainz, Discogs and Qobuz all give Lady Gaga alone as the release's artist; D1 keeps remixers out of ARTIST"
+
+[right.name_forms]
+"Richard Vission" = ["Richard \"Humpty\" Vission", "Richard “Humpty” Vission"]
+"Guéna LG" = ["Guena LG"]
+"Chew Fu" = ["Chew-Fu Phat"]
+"FrankMusik" = ["Frankmusik", "Frankmuzik"]
+"Sound of Arrows" = ["The Sound of Arrows", "The Sound Of Arrows"]
+"Colby O'Donis" = ["Colby O’Donis"]
 
 [today.deezer]
-release = ["Lady Gaga (main)", "Colby O'Donis (guest)", "Marilyn Manson (guest)", "Beyoncé (guest)"]
+release = ["Lady Gaga (main)", "Colby O'Donis (guest)", "Richard Vission (remixer)", "Guéna LG (remixer)", "Marilyn Manson (guest)", "Chew Fu (remixer)", "Frankmusik (remixer)", "Stuart Price (remixer)", "Starsmith (remixer)", "Beyoncé (guest)", "Passion Pit (remixer)", "The Sound of Arrows (remixer)", "Monarchy (remixer)"]
 tracks = 10
 
 [today.musicbrainz]
-release = ["Lady Gaga (main)", "Marilyn Manson (guest)", "Beyoncé (guest)"]
+release = ["Lady Gaga (main)", "Richard “Humpty” Vission (remixer)", "Marilyn Manson (guest)", "Chew Fu (remixer)", "Frankmusik (remixer)", "Stuart Price (remixer)", "Starsmith (remixer)", "Beyoncé (guest)", "Passion Pit (remixer)", "The Sound of Arrows (remixer)", "Monarchy (remixer)"]
 tracks = 10
-
 [today.discogs]
 release = ["Lady Gaga (main)", "Richard \"Humpty\" Vission (remixer)", "Guena LG (remixer)", "Marilyn Manson (guest)", "Chew-Fu Phat (remixer)", "Frankmusik (remixer)", "Stuart Price (remixer)", "Starsmith (remixer)", "Beyoncé (guest)", "Passion Pit (remixer)", "The Sound Of Arrows (remixer)", "Monarchy (remixer)"]
 tracks = 10
 
 [today.qobuz]
-release = ["Lady Gaga (main)", "Colby O'Donis (guest)", "Marilyn Manson (guest)", "Beyoncé (guest)"]
+release = ["Lady Gaga (main)", "Richard Vission (remixer)", "Colby O'Donis (guest)", "Guéna LG (remixer)", "Marilyn Manson (guest)", "Chew Fu (remixer)", "FrankMusik (remixer)", "Stuart Price (remixer)", "Starsmith (remixer)", "Passion Pit (remixer)", "Beyoncé (guest)", "The Sound of Arrows (remixer)", "Monarchy (remixer)"]
 tracks = 10
 
 [today.merge]
-release = ["Lady Gaga (main)", "Colby O'Donis (guest)", "Richard Vission (remixer)", "Guena LG (remixer)", "Marilyn Manson (guest)", "Chew Fu (remixer)", "FrankMusik \"Cut Snare Edit\" (remixer)", "Stuart Price (remixer)", "Glam as You (remixer)", "Starsmith (remixer)", "Beyoncé (guest)", "Passion Pit (remixer)", "The Sound of Arrows (remixer)", "Monarchy 'Stylites' (remixer)"]
+release = ["Lady Gaga (main)", "Colby O'Donis (guest)", "Richard Vission (remixer)", "Guena LG (remixer)", "Marilyn Manson (guest)", "Chew Fu (remixer)", "Frankmusik (remixer)", "Stuart Price (remixer)", "Starsmith (remixer)", "Beyoncé (guest)", "Passion Pit (remixer)", "The Sound of Arrows (remixer)", "Monarchy (remixer)"]
 tracks = 10
-
+credits = ["1.1: Lady Gaga (main), Colby O'Donis (guest), Richard Vission (remixer)", "1.2: Lady Gaga (main), Guena LG (remixer)", "1.3: Lady Gaga (main), Marilyn Manson (guest), Chew Fu (remixer)", "1.4: Lady Gaga (main), Frankmusik (remixer)", "1.5: Lady Gaga (main), Stuart Price (remixer)", "1.6: Lady Gaga (main), Guena LG (remixer)", "1.7: Lady Gaga (main), Starsmith (remixer)", "1.8: Lady Gaga (main), Beyoncé (guest), Passion Pit (remixer)", "1.9: Lady Gaga (main), The Sound of Arrows (remixer)", "1.10: Lady Gaga (main), Monarchy (remixer)"]
 [today.output]
 albumartist = "Lady Gaga"
-tracks = ["Lady Gaga (feat. Colby O'Donis) | Just Dance (Richard Vission Remix) | REMIXER Richard Vission", "Lady Gaga | Poker Face (Llg Vs Glg Radio Mix Remix) | REMIXER Guena LG", "Lady Gaga (feat. Marilyn Manson) | LoveGame (Chew Fu Ghettohouse Fix) | REMIXER Chew Fu", "Lady Gaga | Eh, Eh (Nothing Else I Can Say) (FrankMusik “Cut Snare Edit” remix)", "Lady Gaga | Paparazzi (Stuart Price Remix) | REMIXER Stuart Price", "Lady Gaga | The Fame (Glam As You Remix - Radio Edit Version) | REMIXER Guena LG", "Lady Gaga | Bad Romance (Starsmith Remix) | REMIXER Starsmith", "Lady Gaga (feat. Beyoncé) | Telephone (Passion Pit Remix) | REMIXER Passion Pit", "Lady Gaga | Alejandro (The Sound of Arrows Remix) | REMIXER The Sound of Arrows", "Lady Gaga | Dance in the Dark (Monarchy ‘Stylites’ remix)"]
-
+tracks = ["Lady Gaga (feat. Colby O'Donis) | Just Dance (Richard Vission Remix) | REMIXER Richard Vission", "Lady Gaga | Poker Face (LLG vs GLG Radio Mix) | REMIXER Guena LG", "Lady Gaga (feat. Marilyn Manson) | LoveGame (Chew Fu Ghettohouse Fix) | REMIXER Chew Fu", "Lady Gaga | Eh, Eh (Nothing Else I Can Say) (FrankMusik \"Cut Snare Edit\" Remix) | REMIXER Frankmusik", "Lady Gaga | Paparazzi (Stuart Price Remix) | REMIXER Stuart Price", "Lady Gaga | The Fame (Glam As You Remix - Radio Edit Version) | REMIXER Guena LG", "Lady Gaga | Bad Romance (Starsmith Remix) | REMIXER Starsmith", "Lady Gaga (feat. Beyoncé) | Telephone (Passion Pit Remix) | REMIXER Passion Pit", "Lady Gaga | Alejandro (The Sound of Arrows Remix) | REMIXER The Sound of Arrows", "Lady Gaga | Dance In The Dark (Monarchy 'Stylites' Remix) | REMIXER Monarchy"]
 [today."output-guests-in-title"]
 albumartist = "Lady Gaga"
-tracks = ["Lady Gaga | Just Dance (feat. Colby O'Donis) (Richard Vission Remix) | REMIXER Richard Vission", "Lady Gaga | Poker Face (Llg Vs Glg Radio Mix Remix) | REMIXER Guena LG", "Lady Gaga | LoveGame (Chew Fu Ghettohouse Fix) (feat. Marilyn Manson) | REMIXER Chew Fu", "Lady Gaga | Eh, Eh (Nothing Else I Can Say) (FrankMusik “Cut Snare Edit” remix)", "Lady Gaga | Paparazzi (Stuart Price Remix) | REMIXER Stuart Price", "Lady Gaga | The Fame (Glam As You Remix - Radio Edit Version) | REMIXER Guena LG", "Lady Gaga | Bad Romance (Starsmith Remix) | REMIXER Starsmith", "Lady Gaga | Telephone (feat. Beyoncé) (Passion Pit Remix) | REMIXER Passion Pit", "Lady Gaga | Alejandro (The Sound of Arrows Remix) | REMIXER The Sound of Arrows", "Lady Gaga | Dance in the Dark (Monarchy ‘Stylites’ remix)"]
+tracks = ["Lady Gaga | Just Dance (feat. Colby O'Donis) (Richard Vission Remix) | REMIXER Richard Vission", "Lady Gaga | Poker Face (LLG vs GLG Radio Mix) | REMIXER Guena LG", "Lady Gaga | LoveGame (Chew Fu Ghettohouse Fix) (feat. Marilyn Manson) | REMIXER Chew Fu", "Lady Gaga | Eh, Eh (Nothing Else I Can Say) (FrankMusik \"Cut Snare Edit\" Remix) | REMIXER Frankmusik", "Lady Gaga | Paparazzi (Stuart Price Remix) | REMIXER Stuart Price", "Lady Gaga | The Fame (Glam As You Remix - Radio Edit Version) | REMIXER Guena LG", "Lady Gaga | Bad Romance (Starsmith Remix) | REMIXER Starsmith", "Lady Gaga | Telephone (feat. Beyoncé) (Passion Pit Remix) | REMIXER Passion Pit", "Lady Gaga | Alejandro (The Sound of Arrows Remix) | REMIXER The Sound of Arrows", "Lady Gaga | Dance In The Dark (Monarchy 'Stylites' Remix) | REMIXER Monarchy"]
 
+[today.merge-picard]
+release = ["Colby O’Donis (guest)", "Lady Gaga (main)", "Richard Vission (remixer)", "Guéna LG (remixer)", "Marilyn Manson (guest)", "Chew Fu (remixer)", "Frankmusik (remixer)", "Stuart Price (remixer)", "Starsmith (remixer)", "Beyoncé (guest)", "Passion Pit (remixer)", "The Sound of Arrows (remixer)", "Monarchy (remixer)"]
+tracks = 10
+credits = ["1.1: Colby O’Donis (guest), Lady Gaga (main), Richard Vission (remixer)", "1.2: Lady Gaga (main), Guéna LG (remixer)", "1.3: Marilyn Manson (guest), Lady Gaga (main), Chew Fu (remixer)", "1.4: Lady Gaga (main), Frankmusik (remixer)", "1.5: Lady Gaga (main), Stuart Price (remixer)", "1.6: Lady Gaga (main), Guéna LG (remixer)", "1.7: Lady Gaga (main), Starsmith (remixer)", "1.8: Beyoncé (guest), Lady Gaga (main), Passion Pit (remixer)", "1.9: Lady Gaga (main), The Sound of Arrows (remixer)", "1.10: Lady Gaga (main), Monarchy (remixer)"]
+
+[today.output-picard]
+albumartist = "Lady Gaga"
+tracks = ["Lady Gaga (feat. Colby O’Donis) | Just Dance (Richard Vission Remix) | REMIXER Richard Vission", "Lady Gaga | Poker Face (LLG vs GLG Radio Mix) | REMIXER Guéna LG", "Lady Gaga (feat. Marilyn Manson) | LoveGame (Chew Fu Ghettohouse Fix) | REMIXER Chew Fu", "Lady Gaga | Eh, Eh (Nothing Else I Can Say) (FrankMusik \"Cut Snare Edit\" Remix) | REMIXER Frankmusik", "Lady Gaga | Paparazzi (Stuart Price Remix) | REMIXER Stuart Price", "Lady Gaga | The Fame (Glam As You Remix - Radio Edit Version) | REMIXER Guéna LG", "Lady Gaga | Bad Romance (Starsmith Remix) | REMIXER Starsmith", "Lady Gaga (feat. Beyoncé) | Telephone (Passion Pit Remix) | REMIXER Passion Pit", "Lady Gaga | Alejandro (The Sound of Arrows Remix) | REMIXER The Sound of Arrows", "Lady Gaga | Dance In The Dark (Monarchy 'Stylites' Remix) | REMIXER Monarchy"]
 # The files' tags.
 # Constructed in deemix's default FLAC shape from Deezer data (the case's own deezer fixture), not copied
 # from anyone's files: every name in the track's contributors as its own plain ARTIST value, guests included,
@@ -152,7 +166,124 @@ album = ["The Remix"]
 albumartist = ["Lady Gaga"]
 date = ["2010-07-22"]
 
-# What each store sent, trimmed to what salmon's parser reads.
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the case's MusicBrainz recording, not copied from anyone's
+# files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Just Dance (Richard Vission remix)"]
+artist = ["Lady Gaga feat. Colby O’Donis"]
+artists = ["Lady Gaga", "Colby O’Donis"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Poker Face (LLG vs. GLG Radio Mix)"]
+artist = ["Lady Gaga"]
+artists = ["Lady Gaga"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["LoveGame (Chew Fu Ghettohouse Fix)"]
+artist = ["Lady Gaga feat. Marilyn Manson"]
+artists = ["Lady Gaga", "Marilyn Manson"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Eh, Eh (Nothing Else I Can Say) (FrankMusik “Cut Snare Edit” remix)"]
+artist = ["Lady Gaga"]
+artists = ["Lady Gaga"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Paparazzi (Stuart Price remix)"]
+artist = ["Lady Gaga"]
+artists = ["Lady Gaga"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["The Fame (Glam as You remix) (radio edit)"]
+artist = ["Lady Gaga"]
+artists = ["Lady Gaga"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Bad Romance (Starsmith remix)"]
+artist = ["Lady Gaga"]
+artists = ["Lady Gaga"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Telephone (Passion Pit remix)"]
+artist = ["Lady Gaga feat. Beyoncé"]
+artists = ["Lady Gaga", "Beyoncé"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Alejandro (The Sound of Arrows remix)"]
+artist = ["Lady Gaga"]
+artists = ["Lady Gaga"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+[[picard_track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Dance in the Dark (Monarchy ‘Stylites’ remix)"]
+artist = ["Lady Gaga"]
+artists = ["Lady Gaga"]
+album = ["The Remix"]
+albumartist = ["Lady Gaga"]
+date = ["2010-07-22"]
+
+# What each store sent, trimmed as [sources] says.
 [stores]
 deezer = '''
 {
@@ -186,6 +317,9 @@ deezer = '''
     ],
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Richard Vission"
     ]
    },
    "DISK_NUMBER": "1",
@@ -205,6 +339,9 @@ deezer = '''
    "SNG_CONTRIBUTORS": {
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Guéna LG"
     ]
    },
    "DISK_NUMBER": "1",
@@ -228,6 +365,9 @@ deezer = '''
     ],
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Chew Fu"
     ]
    },
    "DISK_NUMBER": "1",
@@ -247,6 +387,9 @@ deezer = '''
    "SNG_CONTRIBUTORS": {
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Frankmusik"
     ]
    },
    "DISK_NUMBER": "1",
@@ -266,6 +409,9 @@ deezer = '''
    "SNG_CONTRIBUTORS": {
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Stuart Price"
     ]
    },
    "DISK_NUMBER": "1",
@@ -285,6 +431,9 @@ deezer = '''
    "SNG_CONTRIBUTORS": {
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Guéna LG"
     ]
    },
    "DISK_NUMBER": "1",
@@ -304,6 +453,9 @@ deezer = '''
    "SNG_CONTRIBUTORS": {
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Starsmith"
     ]
    },
    "DISK_NUMBER": "1",
@@ -327,6 +479,9 @@ deezer = '''
     ],
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Passion Pit"
     ]
    },
    "DISK_NUMBER": "1",
@@ -346,6 +501,9 @@ deezer = '''
    "SNG_CONTRIBUTORS": {
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "The Sound of Arrows"
     ]
    },
    "DISK_NUMBER": "1",
@@ -365,6 +523,9 @@ deezer = '''
    "SNG_CONTRIBUTORS": {
     "main_artist": [
      "Lady Gaga"
+    ],
+    "remixer": [
+     "Monarchy"
     ]
    },
    "DISK_NUMBER": "1",
@@ -376,10 +537,7 @@ deezer = '''
  ]
 }
 '''
-musicbrainz = '''
-<?xml version='1.0' encoding='utf-8'?>
-<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><release id="ec3baf33-2d0f-4eea-a3ec-8bcd582bf939"><title>The Remix</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit><date>2010-07-22</date><release-event-list><release-event><date>2010-07-22</date></release-event></release-event-list><cover-art-archive><front>true</front></cover-art-archive><label-info-list><label-info><label><name>Interscope Records</name></label></label-info><label-info><label><name>Streamline Records</name></label></label-info></label-info-list><medium-list><medium><position>1</position><track-list><track><position>1</position><number>1</number><artist-credit><name-credit joinphrase=" feat. "><artist><name>Lady Gaga</name></artist></name-credit><name-credit><artist><name>Colby O’Donis</name></artist></name-credit></artist-credit><recording><title>Just Dance (Richard Vission remix)</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit></recording></track><track><position>2</position><number>2</number><title>Poker Face (LLG vs. GLG Radio Mix)</title><recording><title>Poker Face (LLG vs. GLG radio mix remix)</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit></recording></track><track><position>3</position><number>3</number><title>LoveGame (Chew Fu Ghettohouse Fix)</title><artist-credit><name-credit joinphrase=" feat. "><artist><name>Lady Gaga</name></artist></name-credit><name-credit><artist><name>Marilyn Manson</name></artist></name-credit></artist-credit><recording><title>LoveGame (Chew Fu Ghettohouse mix)</title><artist-credit><name-credit joinphrase=" feat. "><artist><name>Lady Gaga</name></artist></name-credit><name-credit><artist><name>Marilyn Manson</name></artist></name-credit></artist-credit></recording></track><track><position>4</position><number>4</number><title>Eh, Eh (Nothing Else I Can Say) (FrankMusik “Cut Snare Edit” remix)</title><recording><title>Eh, Eh (Nothing Else I Can Say) (FrankMusik remix)</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit></recording></track><track><position>5</position><number>5</number><recording><title>Paparazzi (Stuart Price remix)</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit></recording></track><track><position>6</position><number>6</number><title>The Fame (Glam as You remix) (radio edit)</title><recording><title>The Fame (Glam as You remix)</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit></recording></track><track><position>7</position><number>7</number><recording><title>Bad Romance (Starsmith remix)</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit></recording></track><track><position>8</position><number>8</number><recording><title>Telephone (Passion Pit remix)</title><artist-credit><name-credit joinphrase=" feat. "><artist><name>Lady Gaga</name></artist></name-credit><name-credit><artist><name>Beyoncé</name></artist></name-credit></artist-credit></recording></track><track><position>9</position><number>9</number><title>Alejandro (The Sound of Arrows remix)</title><recording><title>Alejandro (Sounds of Arrow remix)</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit></recording></track><track><position>10</position><number>10</number><recording><title>Dance in the Dark (Monarchy ‘Stylites’ remix)</title><artist-credit><name-credit><artist><name>Lady Gaga</name></artist></name-credit></artist-credit></recording></track></track-list></medium></medium-list></release></metadata>
-'''
+musicbrainz = "ec3baf33-2d0f-4eea-a3ec-8bcd582bf939"
 discogs = '''
 {
  "id": 2384351,
@@ -626,8 +784,17 @@ qobuz = '''
  "artist": {
   "name": "Lady Gaga"
  },
+ "artists": [
+  {
+   "name": "Lady Gaga",
+   "roles": [
+    "main-artist"
+   ]
+  }
+ ],
  "genres_list": [
-  "Pop"
+  "Pop/Rock",
+  "Pop/Rock→Pop"
  ],
  "image": {
   "large": "https://example.invalid/cover.jpg"
@@ -638,60 +805,90 @@ qobuz = '''
     "title": "Just Dance",
     "version": "Richard Vission Remix",
     "track_number": 1,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Aliaune \"Akon\" Thiam, ComposerLyricist, BackgroundVocalist - Gene Grimaldi, MasteringEngineer - Lady Gaga, Vocalist, MainArtist, ComposerLyricist - Dave Russell, RecordingEngineer - Redone, Producer, Programmer, ComposerLyricist, BackgroundVocalist, RecordingEngineer - Robert Orton, MixingEngineer - Richard Vission, Remixer, AdditionalProducer - Colby O'Donis, Vocalist, FeaturedArtist"
    },
    {
     "title": "Poker Face",
     "version": "LLG vs GLG Radio Mix",
     "track_number": 2,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Gene Grimaldi, MasteringEngineer - Lady Gaga, Producer, Vocalist, MainArtist, ComposerLyricist - Dave Russell, Engineer - Redone, Producer, Engineer, Programmer, ComposerLyricist, BackgroundVocalist - Robert Orton, MixingEngineer - Guéna LG, Remixer"
    },
    {
     "title": "LoveGame",
     "version": "Chew Fu Ghettohouse Fix",
     "track_number": 3,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Gene Grimaldi, MasteringEngineer - Lady Gaga, Vocalist, MainArtist, ComposerLyricist - Redone, Producer, Engineer, Programmer, ComposerLyricist, BackgroundVocalist, RecordingEngineer - Robert Orton, MixingEngineer - Marilyn Manson, FeaturedArtist - Chew Fu, Remixer"
    },
    {
     "title": "Eh, Eh (Nothing Else I Can Say)",
     "version": "FrankMusik \"Cut Snare Edit\" Remix",
     "track_number": 4,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Martin Kierszenbaum, ComposerLyricist - Gene Grimaldi, MasteringEngineer - Lady Gaga, Vocalist, MainArtist, ComposerLyricist - Redone, Producer, Engineer, Programmer, BackgroundVocalist, RecordingEngineer - Robert Orton, MixingEngineer - FrankMusik, Remixer"
    },
    {
     "title": "Paparazzi",
     "version": "Stuart Price Remix",
     "track_number": 5,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Robert Fusari, Producer, ComposerLyricist - Lady Gaga, Piano, Synthesizer, Vocalist, MainArtist, ComposerLyricist, CoProducer, AdditionalProducer - Stuart Price, Remixer - Robert Orton, MixingEngineer"
    },
    {
     "title": "The Fame",
     "version": "Glam As You Remix - Radio Edit Version",
     "track_number": 6,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Martin Kierszenbaum, ComposerLyricist - Lady Gaga, Vocalist, MainArtist, ComposerLyricist - Guéna LG, Producer, Remixer"
    },
    {
     "title": "Bad Romance",
     "version": "Starsmith Remix",
     "track_number": 7,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Gene Grimaldi, MasteringEngineer - Lady Gaga, Vocalist, MainArtist, ComposerLyricist, VocalArranger - Starsmith, Remixer - Mark 'Spike' Stent, MixingEngineer - Johnny Severin, VocalEditingEngineer - Redone, Producer, Engineer, Programmer, ComposerLyricist, BackgroundVocalist, RecordingEngineer, CoProducer, VocalEditingEngineer, VocalArranger - Eelco Bakker, Engineer - Dave Russel, Engineer"
    },
    {
     "title": "Telephone",
     "version": "Passion Pit Remix",
     "track_number": 8,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "LaShawn Daniels, ComposerLyricist - Rodney Jerkins, Producer, ComposerLyricist, MixingEngineer - Beyoncé Knowles, Vocalist, ComposerLyricist - Lady Gaga, Vocalist, MainArtist, ComposerLyricist, RecordingEngineer, CoProducer - Paul Foley, RecordingEngineer - Mark 'Spike' Stent, MixingEngineer - Matty Green, MixingSecondEngineer - Passion Pit, Remixer - Redone, RecordingEngineer - Lazonate Franklin, ComposerLyricist - Hisashi Mizoguchi, RecordingEngineer - Mike \"Handz\" Donaldson, RecordingEngineer - Takayuki Matsushima, RecordingEngineer - Beyoncé, FeaturedArtist"
    },
    {
     "title": "Alejandro",
     "version": "The Sound of Arrows Remix",
     "track_number": 9,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Gene Grimaldi, MasteringEngineer - Lady Gaga, Vocalist, MainArtist, ComposerLyricist, CoProducer, VocalArranger - Johnny Severin, VocalEditingEngineer - Redone, Producer, Engineer, Programmer, ComposerLyricist, BackgroundVocalist, RecordingEngineer, VocalEditingEngineer, VocalArranger - Robert Orton, MixingEngineer - The Sound of Arrows, Remixer - Eelco Bakker, Engineer"
    },
    {
     "title": "Dance In The Dark",
     "version": "Monarchy 'Stylites' Remix",
     "track_number": 10,
+    "performer": {
+     "name": "Lady Gaga"
+    },
     "performers": "Fernando Garibay, Producer, Programmer, ComposerLyricist, RecordingArranger - Gene Grimaldi, MasteringEngineer - Lady Gaga, Vocalist, MainArtist, ComposerLyricist, CoProducer, RecordingArranger - Robert Orton, MixingEngineer - Dan Parry, RecordingEngineer - Christian DeLano, RecordingEngineer - Monarchy, Remixer - Jonas Westling, RecordingEngineer"
    }
   ]

@@ -1,18 +1,25 @@
 import html
 import re
 import unicodedata
+from typing import NamedTuple
+
+from unidecode import unidecode
 
 from salmon import cfg
+from salmon.common.constants import RE_FEAT
 from salmon.common.regexes import re_split, re_strip
-from salmon.constants import GENRE_LIST
+from salmon.constants import BLACKLISTED_CHARS, BLACKLISTED_FULLWIDTH_REPLACEMENTS, GENRE_LIST
 from salmon.errors import GenreNotInWhitelist
 
 _RE_NUMBERED_SUFFIX = re.compile(r" \(\d+\)$")
 _RE_NUMBERED_SUFFIXES = re.compile(r" \(\d+\)(?= |$)")
-# A store's release type ending an album title, left out of a search: "Title EP", "Title - EP", "Title - Single".
-# Only at the end, as a whole word after a space, so "The Singles" and "Forever Single Mothers" keep theirs, and an
-# album called "EP" or "Single" keeps its title.
-_RE_TYPE_SUFFIX = re.compile(r"\s+(?:-\s*)?(?:EP|Single)\s*$")
+# A release type ending a title: "EP", "E.P." or "Single" in any case, a whole word after a space, so "The Singles"
+# and "Forever Single Mothers" keep theirs. Set apart, after a dash with a space before it (any dash, so "MAX-EP" stays
+# a name) or in brackets, or bare: "Title - EP", "Title (Single)", "Title [EP]", "Title EP".
+_RE_TYPE_MARKER = re.compile(
+    r"(?:\s+(?P<dash>[-\u2010-\u2015])\s*|\s*(?P<bracket>[(\[])\s*|\s+)(?P<type>E\.?P\.?|Single)(?(bracket)\s*[)\]])\s*$",
+    re.IGNORECASE,
+)
 # A credit in a title, in any case: "feat", "Feat.", "featuring" or "ft." as a whole word, or a bracket opening with
 # "with" or "vs." ("Song (with B)"), with the names it holds.
 _RE_CREDIT_WORD = re.compile(r"\b(?:feat|featuring|ft)\b", flags=re.IGNORECASE)
@@ -43,6 +50,33 @@ def comparable(text: object) -> str:
     # Trackers send HTML-escaped text ("Collector&#39;s"): unescaped first, or the entity's letters would count.
     plain = unicodedata.normalize("NFKD", html.unescape("" if text is None else str(text))).casefold()
     return "".join(char for char in plain if char.isalnum())
+
+
+# What same_artist_key drops before `comparable`, one fold per row, each with the case that asked for it (#1131). A new
+# spelling of one artist is a row here and a pair in tests/fixtures/name_pairs.toml. The rows run in order, on the name
+# as `comparable` reads it (unescaped, accents dropped), between spaces or any dash.
+_SEPARATOR = r"[\s\-\u2010-\u2015\u2212]+"
+_ARTIST_FOLDS = (
+    # The word "and" between two names, as "&" is dropped: "Dick Dale & His Del-Tones" (Pulp Fiction).
+    (re.compile(rf"(?<=\S){_SEPARATOR}and{_SEPARATOR}(?=\S)", flags=re.IGNORECASE), " "),
+    # A leading "The": "The Ahmad Jamal Trio" (MusicBrainz), "The-Dream".
+    (re.compile(rf"^\W*the{_SEPARATOR}", flags=re.IGNORECASE), ""),
+)
+
+
+def same_artist_key(name: str) -> str:
+    """The key two names share when they are one artist across a release: `comparable` after _ARTIST_FOLDS; when the
+    folds leave no letters or digits, `comparable` alone ("The "), and the name itself when it has none ("!!!" is not
+    "???")."""
+    # An invisible character between two words ("The\u200bDream") parts them, as a space would.
+    folded = "".join(
+        " " if unicodedata.category(char) == "Cf" else char
+        for char in unicodedata.normalize("NFKD", html.unescape(name))
+        if not unicodedata.combining(char)
+    )
+    for pattern, replacement in _ARTIST_FOLDS:
+        folded = pattern.sub(replacement, folded)
+    return comparable(folded) or comparable(name) or name.strip()
 
 
 _REPLACED_CATEGORIES = frozenset({"Zs", "Zl", "Zp"})
@@ -76,6 +110,25 @@ def has_visible_chars(name: str) -> bool:
     )
 
 
+_SUBTITLE_COLON = re.compile(r"\s*:\s+")
+
+
+def substitute_forbidden_characters(name: str, *, subtitle_colon: bool = True) -> str:
+    """*name* without the characters a tracker refuses in a path.
+
+    With fullwidth_replacements on they become their full-width forms. Otherwise, with colon_as_dash on, a colon
+    followed by whitespace (a subtitle: "Tin Cup: The Movie") becomes " - ". Every other forbidden character,
+    and any colon left, becomes blacklisted_substitution. subtitle_colon=False leaves out the colon rule.
+    """
+    formatting = cfg.upload.formatting
+    if formatting.fullwidth_replacements:
+        for char, sub in BLACKLISTED_FULLWIDTH_REPLACEMENTS.items():
+            name = name.replace(char, sub)
+    elif subtitle_colon and formatting.colon_as_dash:
+        name = _SUBTITLE_COLON.sub(" - ", name)
+    return re.sub(BLACKLISTED_CHARS, formatting.blacklisted_substitution, name)
+
+
 def clean_name(name: str) -> str:
     """A file or folder name (one path component) without invisible or odd Unicode characters.
 
@@ -105,6 +158,45 @@ def artist_keys(artists) -> set[str]:
     return ({comparable(name) for name in names} | {comparable("".join(names))}) - {""}
 
 
+def _credit_keys(part: str) -> set[str]:
+    """comparable() forms a credit part may name an artist by: the whole part, and its pieces split on separators."""
+    pieces = re.split(r" & |, | and ", part)
+    return ({comparable(part)} | {comparable(piece) for piece in pieces}) - {""}
+
+
+def composer_title_forms(title: object, composers) -> set[str]:
+    """comparable() forms of a title: as it is, and without a leading "<composer>:" when that names a composer.
+
+    A composer names the prefix by full name or by surname (the last word of the name). Any other prefix stays.
+    """
+    text = html.unescape("" if title is None else str(title))
+    forms = {comparable(text)}
+    prefix, colon, rest = text.partition(":")
+    if colon:
+        names = {comparable(name) for name in composers} | {
+            comparable(name.split()[-1]) for name in composers if name.split()
+        }
+        if comparable(prefix) in names - {""}:
+            forms.add(comparable(rest))
+    return forms - {""}
+
+
+def classical_artist_matches(credit: object, composers, performers) -> bool:
+    """Whether a classical group's credit ("<composers> performed by <performers> under <conductors>") is ours.
+
+    Its composer part must name one of our composers, and its performers part (up to " under ") one of our
+    performers, each by full name. "Various Artists" names nobody; the conductor part is not compared.
+    """
+    composer_part, sep, rest = html.unescape("" if credit is None else str(credit)).partition(" performed by ")
+    if not sep:
+        return False
+    performer_part = rest.split(" under ", 1)[0]
+    nobody = {"", comparable("Various Artists"), comparable("Various")}
+    our_composers = {comparable(name) for name in composers} - nobody
+    our_performers = {comparable(name) for name in performers} - nobody
+    return bool(_credit_keys(composer_part) & our_composers) and bool(_credit_keys(performer_part) & our_performers)
+
+
 def join_artists(names) -> str:
     """The names as one credit, in the order given and without duplicates.
 
@@ -124,6 +216,15 @@ def reaches_various_threshold(names) -> bool:
 def names_no_artist(name: str) -> bool:
     """Whether a credit is "Various Artists" or "Various", by its whole name in any case: it names no artist."""
     return name.strip().casefold() in {"various artists", "various"}
+
+
+def guests_from_title(title: str) -> list[str]:
+    """The guests a title's featured credit names, unescaped ("Song (feat. A & B)": A and B).
+
+    Salmon's reading of the title, not a store's credit: a guess.
+    """
+    feat = RE_FEAT.search(title)
+    return [html.unescape(name) for name in re_split(feat[1])] if feat else []
 
 
 def credit_in_title(title: str, guests=()) -> bool:
@@ -147,6 +248,38 @@ def artists_or_various(names) -> str:
     return cfg.upload.formatting.various_artist_word if reaches_various_threshold(names) else join_artists(names)
 
 
+class TypeMarker(NamedTuple):
+    """A title without the release type ending it, that type ("EP", "Single", or None for none), and why."""
+
+    title: str
+    rls_type: str | None = None
+    reason: str = "no type ends it"
+
+
+def split_type_marker(title: object, bare: bool = True) -> TypeMarker:
+    """Whether a release type ends the title, the one answer to it that every search and store reads (#969), with the
+    reason.
+
+    Set apart by a dash or brackets, it is always the type. Bare ("Title EP", "Forever Single") it may be a word of the
+    name: bare=False keeps it. A title that is only the type ("EP", "(Single)") is a name and has none.
+    """
+    text = "" if title is None else str(title)
+    match = _RE_TYPE_MARKER.search(text)
+    if not match:
+        return TypeMarker(text)
+    if not text[: match.start()].strip():
+        return TypeMarker(text, reason="the whole title, so a name")
+    if match["dash"]:
+        reason = "set apart by a dash"
+    elif match["bracket"]:
+        reason = "in brackets"
+    elif bare:
+        reason = "bare, read as the type"
+    else:
+        return TypeMarker(text, reason="bare, kept as a word of the name")
+    return TypeMarker(text[: match.start()], "Single" if match["type"].lower() == "single" else "EP", reason)
+
+
 def make_searchstrs(artists, album, normalize=False) -> list[str]:
     """Generate search strings from artists and album name.
 
@@ -160,7 +293,8 @@ def make_searchstrs(artists, album, normalize=False) -> list[str]:
     """
     main_artists = [a for a, i in artists if i == "main"]
     album = album or ""
-    album = _RE_TYPE_SUFFIX.sub("", album)
+    # A bare type goes too: a wider search costs noise, a narrower one can miss a group.
+    album = split_type_marker(album).title
     album = re.sub(r"\(?[Ff]eat(\.|uring)? [^\)]+\)?", "", album)
 
     search: str | list[str]
@@ -199,13 +333,6 @@ def normalize_accents(*strs: str) -> str | list[str]:
     if not normalized:
         return ""
     return normalized if len(normalized) > 1 else normalized[0]
-
-
-def less_uppers(one, two):
-    """Return the string with less uppercase letters."""
-    one_count = sum(1 for c in one if c.islower())
-    two_count = sum(1 for c in two if c.islower())
-    return one if one_count >= two_count else two
 
 
 def fetch_genre(genre: str) -> set[str]:
@@ -261,6 +388,60 @@ def _bracket_depths(text: str) -> list[int] | None:
         elif char in pairs and (not stack or stack.pop() != pairs[char]):
             return None
     return depths if not stack else None
+
+
+def enclosed(text: str) -> bool:
+    """Whether one pair of brackets encloses all of `text`: "(A (B))", not "(A) (B)"."""
+    depths = _bracket_depths(text)
+    return bool(text) and text[0] in "([" and depths is not None and all(depth > 0 for depth in depths[1:])
+
+
+def unbracketed(version: str | None) -> str | None:
+    """A version without the brackets a store may give it in ("(Mixed)"), its own kept ("Album Version (Explicit)");
+    None for an empty one."""
+    version = (version or "").strip()
+    return (version[1:-1].strip() if enclosed(version) else version) or None
+
+
+def restore_accents(title: str, accented: str) -> str:
+    """`title` with the accented letters `accented` has where `title` has them plain, in `title`'s case: "Ny Batteri"
+    and "Ný batterí" give "Ný Batterí". Its capitals and punctuation stay; any other difference leaves it as it is."""
+    accented = unicodedata.normalize("NFC", accented)
+    composed = unicodedata.normalize("NFC", title)
+    if len(composed) != len(accented):
+        return title
+    letters = []
+    for mine, theirs in zip(composed, accented, strict=True):
+        if mine.lower() == theirs.lower() or not (mine.isalnum() or theirs.isalnum()):
+            letters.append(mine)
+        elif mine.lower() != mine.upper() and _plain_letter(theirs) == mine.lower():
+            # A cased letter and its accents ("é" is "e" and an acute), never a look-alike from another script nor a
+            # kana's voicing mark; in the title's case only where that is one letter too ("ǰ" has no one capital).
+            cased = theirs.upper() if mine.isupper() else theirs.lower()
+            letters.append(cased if len(cased) == 1 else mine)
+        else:
+            return title
+    restored = "".join(letters)
+    return title if restored == composed else restored
+
+
+def _plain_letter(letter: str) -> str:
+    """The plain letter an accented Latin one is: "é" is "e" and an acute, and "ø", "ł", "đ", which decompose to
+    none, are "o", "l", "d", as unidecode reads them."""
+    plain = unicodedata.normalize("NFD", letter)[0].lower()
+    if (
+        plain == letter.lower()
+        and unicodedata.name(letter, "").startswith("LATIN")
+        and len(folded := unidecode(letter)) == 1
+    ):
+        return folded.lower()
+    return plain
+
+
+def title_key(title: str) -> str:
+    """A title as the pairing compares titles, by re_strip: lowercased and unaccented, dots and round brackets dropped,
+    and slashes, dashes and commas read as spaces."""
+    return re_strip(unidecode(title))
 
 
 def tagify(genre: str) -> str:

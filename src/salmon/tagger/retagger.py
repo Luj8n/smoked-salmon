@@ -28,16 +28,18 @@ from salmon.common.strings import (
     credit_in_title,
     join_artists,
     reaches_various_threshold,
+    substitute_forbidden_characters,
 )
 from salmon.constants import (
     ARROWS,
-    BLACKLISTED_CHARS,
-    BLACKLISTED_FULLWIDTH_REPLACEMENTS,
 )
 from salmon.errors import AmbiguousTrackOrderError, NumberedTrackMoveError, UploadError
+from salmon.tagger.combine import written_files_title
 from salmon.tagger.mutation import abort_partial
-from salmon.tagger.pairing import BY_ISRC_OR_TITLE, pair_by_content
+from salmon.tagger.pairing import BY_ISRC_OR_TITLE, norm_title, pair_by_content
+from salmon.tagger.playlists import rewrite_playlists
 from salmon.tagger.renames import RenameStopped, plan_renames, rename_all
+from salmon.tagger.sources.base import featuring_clause
 from salmon.tagger.tagfile import TagFile
 
 
@@ -408,11 +410,36 @@ def _tagset_identity(tagset):
 
     mut = getattr(tagset, "mut", None)
     info = getattr(mut, "info", None)
+    title = tag("title")
+    # The merge writes a files title without a featuring clause it credits ("Song (feat. B)" is "Song"): the file's
+    # tag is matched to that too, in pairing's second title pass.
+    clause = featuring_clause(title) if isinstance(title, str) else None
     return {
-        "title": tag("title"),
+        "title": title,
+        "written_titles": (clause[0],) if clause else (),
         "isrc": tag("isrc"),
         "duration": int(info.length) if info and getattr(info, "length", None) else None,
     }
+
+
+def _known_by_files_titles(tracks, locals_):
+    """Each track with the files' titles the merge writes as its title for it (`written_files_title`) as titles it is
+    known by, for the first title pass: "Song (feat. Bob)" is the "Song" crediting Bob, and not the "Song" crediting
+    Alice, where the two files are otherwise alike. Not a title a track has as its own: that file is that track's."""
+    own = {norm_title(track.get("title")) for track in tracks}
+    titles = dict.fromkeys(local["title"] for local in locals_ if isinstance(local["title"], str))
+    return [
+        {
+            **track,
+            "titles": tuple(
+                title
+                for title in titles
+                if norm_title(title) not in own
+                and norm_title(written_files_title(title, track)) == norm_title(track.get("title"))
+            ),
+        }
+        for track in tracks
+    ]
 
 
 def order_tracks_for_files(items, tracks, *, numbered=False, show=True):
@@ -422,9 +449,10 @@ def order_tracks_for_files(items, tracks, *, numbered=False, show=True):
     zipped with ``tracks``. ``combine_tracks`` already paired the tracks by content, but it
     works on track dicts that carry no filename, so the association is lost by the time tags
     are written. Redo the match here against the files themselves: a track that
-    ``combine_tracks`` paired by ISRC or title now carries that ISRC or the scraped title, and
-    the duration of the local file it was built from (``create_track_list``), which breaks
-    ties between titles that fit two tracks the same way the first match did.
+    ``combine_tracks`` paired by ISRC or title now carries that ISRC or the title the merge
+    wrote (the file's own, perhaps without a featuring clause it credits), and the duration of
+    the local file it was built from (``create_track_list``), which breaks ties between titles
+    that fit two tracks the same way the first match did.
 
     With ``numbered``, the files are in the order of their own track numbers, and only an ISRC
     or an exact title moves one (see ``pair_by_content``). With ``show``, the matches are printed
@@ -437,7 +465,7 @@ def order_tracks_for_files(items, tracks, *, numbered=False, show=True):
     if len(items) != len(tracks):
         return by_position  # Counts disagree: keep the order as it is, and the caller reports the mismatch.
     locals_ = [_tagset_identity(tagset) for _, tagset in items]
-    pairing, reasons = pair_by_content(locals_, tracks, numbered=numbered)
+    pairing, reasons = pair_by_content(locals_, _known_by_files_titles(tracks, locals_), numbered=numbered)
 
     slots: list[dict | None] = [None] * len(items)
     for mi, li in enumerate(pairing):
@@ -773,7 +801,13 @@ async def rename_files(path, tags, metadata, auto_rename, spectral_ids, source=N
 
             # A folder holding one disc's tracks has its other files named for that disc (log.2.log)
             disc_of_folder = {folder: discs.pop() for folder, discs in folder_discs.items() if len(discs) == 1}
-            move_non_audio_files(directory_move_pairs, disc_of_folder)
+            moves: list[tuple[str, str]] = []
+            try:
+                move_non_audio_files(directory_move_pairs, disc_of_folder, moves)
+            finally:
+                # Once every move is made (or a failed one stopped them), the playlists among the moved files
+                # included. A batch put back raised above.
+                rewrite_playlists(path, [*renames, *moves])
             delete_empty_folders(path)
     else:
         click.secho("\nNo file renaming is recommended.", fg="green")
@@ -868,11 +902,11 @@ def generate_file_name(tags, ext, multiple_artists, trackno_or=None, *, various=
         template_keys["artist"] = cfg.upload.formatting.various_artist_word
     if "tracknumber" in keys and trackno_or is not None:
         template_keys["tracknumber"] = trackno_or
+    # Each value on its own, so a colon rule never reads the template's own " - " as part of a subtitle
+    template_keys = {k: substitute_forbidden_characters(str(v)) for k, v in template_keys.items()}
     new_base = template.format(**template_keys)
-    if cfg.upload.formatting.fullwidth_replacements:
-        for char, sub in BLACKLISTED_FULLWIDTH_REPLACEMENTS.items():
-            new_base = new_base.replace(char, sub)
-    new_base = re.sub(BLACKLISTED_CHARS, cfg.upload.formatting.blacklisted_substitution, new_base)
+    # What the template itself holds: no colon rule, which would read its " - " as part of a subtitle
+    new_base = substitute_forbidden_characters(new_base, subtitle_colon=False)
     # Cleaned before the extension is added, so a space left at the end of the name does not sit before the dot
     new_base = clean_name(new_base)
     if not has_visible_chars(new_base):
@@ -880,7 +914,7 @@ def generate_file_name(tags, ext, multiple_artists, trackno_or=None, *, various=
     return new_base + ext
 
 
-def move_non_audio_files(directory_move_pairs, disc_of_folder=None):
+def move_non_audio_files(directory_move_pairs, disc_of_folder=None, moved=None):
     """
     Move the files other than the tracks (logs, cues, covers, scan folders) out of each folder the tracks
     were moved out of, into the tracks' new folder. A file never replaces one already there: it stays where
@@ -889,7 +923,10 @@ def move_non_audio_files(directory_move_pairs, disc_of_folder=None):
     When the tracks of a multi-disc release are moved into the release folder, ``disc_of_folder`` gives the
     disc number of each folder that held one disc: its files are named for that disc (``rip.log`` from disc 2
     becomes ``rip.2.log``, ``Scans`` becomes ``Scans.2``), so several discs' files can sit side by side.
+
+    Each (old path, new path) it moved is appended to ``moved``, so a caller knows them if a move fails.
     """
+    moved = [] if moved is None else moved
     track_dirs = [os.path.normpath(old_dir) for _ext, old_dir, _new_dir in directory_move_pairs]
     for ext, old_dir, new_dir in sorted(directory_move_pairs):
         if old_dir == new_dir or not os.path.isdir(old_dir):
@@ -911,6 +948,7 @@ def move_non_audio_files(directory_move_pairs, disc_of_folder=None):
                 click.secho(f"Left {old_path} where it is: {new_path} already exists.", fg="yellow")
                 continue
             shutil.move(old_path, new_path)
+            moved.append((old_path, new_path))
 
 
 def _holds_any(folder: str, paths: list[str]) -> bool:

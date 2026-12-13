@@ -1,15 +1,15 @@
 album = "Emerson String Quartet, Bartók: The String Quartets"
 why = "A string quartet as the performer, the composer in the title: the composer must not become the main artist."
 edition = "Qobuz 0002894236572 is the same UPC less its check digit, the same 23 tracks."
-known_wrong = ["MusicBrainz parse and merge: the four players made main beside the quartet"]
+known_wrong = ["MusicBrainz parse and the merge: the four players made main beside the quartet", "merge-picard: the composer a main on every track as 'Bartók Béla', MusicBrainz's credited name in Hungarian order, beside 'Béla Bartók' (composer): Picard writes the track's ARTIST as MusicBrainz credits it, composer first"]
 verified_stages = ["discogs"]
 files_from = "deezer"
 
 [sources]
 deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
-musicbrainz = "ws/2 release XML with salmon's includes, trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
 discogs = "the public API's release (no token), trimmed to what the parser reads"
-qobuz = "the API's album, credit fields only, in the API's shape, trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
 tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
 
 [right]
@@ -18,7 +18,7 @@ not_main = ["Béla Bartók"]
 how_we_know = "Deezer, MusicBrainz and Qobuz agree on the Emerson String Quartet"
 
 [today.deezer]
-release = ["Emerson String Quartet (main)"]
+release = ["Emerson String Quartet (main)", "Béla Bartók (composer)"]
 tracks = 23
 
 [today.musicbrainz]
@@ -30,12 +30,18 @@ release = ["Emerson String Quartet (main)", "Béla Bartók (composer)"]
 tracks = 25
 
 [today.qobuz]
-release = ["Emerson String Quartet (main)"]
+release = ["Emerson String Quartet (main)", "Béla Bartók (composer)"]
 tracks = 23
 
 [today.merge]
-release = ["Emerson String Quartet (main)", "David Finckel (main)", "Eugene Drucker (main)", "Lawrence Dutton (main)", "Philip Setzer (main)"]
+release = ["Emerson String Quartet (main)", "Béla Bartók (composer)", "David Finckel (main)", "Eugene Drucker (main)", "Lawrence Dutton (main)", "Philip Setzer (main)"]
 tracks = 23
+credits = ["1.1: Emerson String Quartet (main), Béla Bartók (composer)", "1.2: Emerson String Quartet (main), Béla Bartók (composer)", "1.3: Emerson String Quartet (main), Béla Bartók (composer)", "1.4: Emerson String Quartet (main), Béla Bartók (composer)", "1.5: Emerson String Quartet (main), Béla Bartók (composer)", "1.6: Emerson String Quartet (main), Béla Bartók (composer)", "1.7: Emerson String Quartet (main), Béla Bartók (composer)", "1.8: Emerson String Quartet (main), Béla Bartók (composer)", "1.9: Emerson String Quartet (main), Béla Bartók (composer)", "1.10: Emerson String Quartet (main), Béla Bartók (composer)", "1.11: Emerson String Quartet (main), Béla Bartók (composer)", "2.1: Emerson String Quartet (main), Béla Bartók (composer)", "2.2: Emerson String Quartet (main), Béla Bartók (composer)", "2.3: Emerson String Quartet (main), Béla Bartók (composer)", "2.4: Emerson String Quartet (main), Béla Bartók (composer)", "2.5: Emerson String Quartet (main), Béla Bartók (composer)", "2.6: Emerson String Quartet (main), Béla Bartók (composer)", "2.7: Emerson String Quartet (main), Béla Bartók (composer), David Finckel (main), Eugene Drucker (main), Lawrence Dutton (main), Philip Setzer (main)", "2.8: Emerson String Quartet (main), Béla Bartók (composer)", "2.9: Emerson String Quartet (main), Béla Bartók (composer)", "2.10: Emerson String Quartet (main), Béla Bartók (composer)", "2.11: Emerson String Quartet (main), Béla Bartók (composer)", "2.12: Emerson String Quartet (main), Béla Bartók (composer)"]
+
+[today.merge-picard]
+release = ["Bartók Béla (main)", "Emerson String Quartet (main)", "Béla Bartók (composer)", "David Finckel (main)", "Eugene Drucker (main)", "Lawrence Dutton (main)", "Philip Setzer (main)"]
+tracks = 23
+credits = ["1.1: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.2: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.3: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.4: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.5: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.6: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.7: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.8: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.9: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.10: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "1.11: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.1: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.2: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.3: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.4: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.5: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.6: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.7: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer), David Finckel (main), Eugene Drucker (main), Lawrence Dutton (main), Philip Setzer (main)", "2.8: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.9: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.10: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.11: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)", "2.12: Bartók Béla (main), Emerson String Quartet (main), Béla Bartók (composer)"]
 
 # The files' tags.
 # Constructed from Deezer data, not copied from anyone's files: the case's own
@@ -272,8 +278,267 @@ album = ["Bartók: The String Quartets"]
 albumartist = ["Emerson String Quartet"]
 date = ["1988-09-07"]
 
-# What each store sent, trimmed to what salmon's parser reads.
-# discogs: nested track data restored from the same release API on 2026-11-15.
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the case's MusicBrainz recording, not copied from anyone's
+# files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 1, op. 7, Sz 40: I. Lento - attacca:"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 1, op. 7, Sz 40: II. Poco a poco accellerato all'Allegretto -"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 1, op. 7, Sz 40: II. Introduzione. Allegro - attacca: / III. Allegro Vivace"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 3, Sz 85: Prima parte: Moderato - attacca:"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 3, Sz 85: Seconda parte: Allegro - attacca: / Ricapitulazione della prima parte: Moderato"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 3, Sz 85: Coda: Allegro molto"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 5, Sz 102: I. Allegro"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 5, Sz 102: II. Adagio molto"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 5, Sz 102: III. Scherzo. Alla bulgarese"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 5, Sz 102: IV. Andante"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["Streichquartett nr. 5, Sz 102: V. Finale. Allegro vivace"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "12.flac"
+tracknumber = ["1"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 2, op. 17, Sz 67: I. Moderato"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "13.flac"
+tracknumber = ["2"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 2, op. 17, Sz 67: II. Allegro molto capriccioso"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "14.flac"
+tracknumber = ["3"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 2, op. 17, Sz 67: III. Lento"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "15.flac"
+tracknumber = ["4"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 4, Sz 91: I. Allegro"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "16.flac"
+tracknumber = ["5"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 4, Sz 91: II. Prestissimo, con sordino"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "17.flac"
+tracknumber = ["6"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 4, Sz 91: III. Non troppo lento"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "18.flac"
+tracknumber = ["7"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 4, Sz 91: IV. Allegretto pizzicato"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "19.flac"
+tracknumber = ["8"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 4, Sz 91: V. Allegro molto"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "20.flac"
+tracknumber = ["9"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 6, Sz 114: I. Mesto - Più mosso, pesante - Vivace"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "21.flac"
+tracknumber = ["10"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 6, Sz 114: II. Mesto - Marcia"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "22.flac"
+tracknumber = ["11"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 6, Sz 114: III. Mesto - Burletta"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+[[picard_track]]
+file = "23.flac"
+tracknumber = ["12"]
+discnumber = ["2"]
+title = ["Streichquartett nr. 6, Sz 114: IV. Mesto"]
+artist = ["Bartók Béla"]
+artists = ["Bartók Béla"]
+album = ["Die 6 Streichquartette"]
+albumartist = ["Bartók Béla; Emerson String Quartet"]
+date = ["1988"]
+
+# What each store sent, trimmed as [sources] says.
 [stores]
 deezer = '''
 {
@@ -299,6 +564,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -316,6 +584,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -333,6 +604,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -350,6 +624,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -367,6 +644,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -384,6 +664,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -401,6 +684,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -418,6 +704,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -435,6 +724,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -452,6 +744,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -469,6 +764,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -486,6 +784,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -503,6 +804,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -520,6 +824,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -537,6 +844,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -554,6 +864,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -571,6 +884,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -588,6 +904,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -605,6 +924,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -622,6 +944,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -639,6 +964,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -656,6 +984,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -673,6 +1004,9 @@ deezer = '''
     {}
    ],
    "SNG_CONTRIBUTORS": {
+    "composer": [
+     "Béla Bartók"
+    ],
     "main_artist": [
      "Emerson String Quartet"
     ]
@@ -686,10 +1020,7 @@ deezer = '''
  ]
 }
 '''
-musicbrainz = '''
-<?xml version='1.0' encoding='utf-8'?>
-<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><release id="dbfbd5fa-d303-4584-9ea2-8b6525fc999c"><title>Die 6 Streichquartette</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit><date>1988</date><release-event-list><release-event><date>1988</date></release-event></release-event-list><cover-art-archive><front>true</front></cover-art-archive><label-info-list><label-info><catalog-number>423 657-2</catalog-number><label><name>Deutsche Grammophon</name></label></label-info></label-info-list><medium-list><medium><position>1</position><track-list><track><position>1</position><number>1</number><title>Streichquartett nr. 1, op. 7, Sz 40: I. Lento - attacca:</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 1, BB 52, op. 7, Sz. 40: I. Lento</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>2</position><number>2</number><title>Streichquartett nr. 1, op. 7, Sz 40: II. Poco a poco accellerato all'Allegretto -</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 1, BB 52, op. 7, Sz. 40: II. Allegretto</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>3</position><number>3</number><title>Streichquartett nr. 1, op. 7, Sz 40: II. Introduzione. Allegro - attacca: / III. Allegro Vivace</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 1, BB 52, op. 7, Sz. 40: III. Introduzione. Allegro: Allegro vivace</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>4</position><number>4</number><title>Streichquartett nr. 3, Sz 85: Prima parte: Moderato - attacca:</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 3, BB 93, Sz. 85: I. Prima parte (Moderato)</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>5</position><number>5</number><title>Streichquartett nr. 3, Sz 85: Seconda parte: Allegro - attacca: / Ricapitulazione della prima parte: Moderato</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 3, BB 93, Sz. 85: II. Seconda parte. Allegro: attacca: Ricapitulazione della prima parte. Moderato</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>6</position><number>6</number><title>Streichquartett nr. 3, Sz 85: Coda: Allegro molto</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 3, BB 93, Sz. 85: III. Coda. Allegro molto</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>7</position><number>7</number><title>Streichquartett nr. 5, Sz 102: I. Allegro</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 5, BB 110, Sz. 102: I. Allegro</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>8</position><number>8</number><title>Streichquartett nr. 5, Sz 102: II. Adagio molto</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 5, BB 110, Sz. 102: II. Adagio molto</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>9</position><number>9</number><title>Streichquartett nr. 5, Sz 102: III. Scherzo. Alla bulgarese</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 5, BB 110, Sz. 102: III. Scherzo. Alla bulgarese</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>10</position><number>10</number><title>Streichquartett nr. 5, Sz 102: IV. Andante</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 5, BB 110, Sz. 102: IV. Andante</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>11</position><number>11</number><title>Streichquartett nr. 5, Sz 102: V. Finale. Allegro vivace</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 5, BB 110, Sz. 102: V. Finale. Allegro vivace</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track></track-list></medium><medium><position>2</position><track-list><track><position>1</position><number>1</number><title>Streichquartett nr. 2, op. 17, Sz 67: I. Moderato</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 2, BB 75, op. 17, Sz. 67: I. Moderato</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>2</position><number>2</number><title>Streichquartett nr. 2, op. 17, Sz 67: II. Allegro molto capriccioso</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 2, BB 75, op. 17, Sz. 67: II. Allegro molto capriccioso</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>3</position><number>3</number><title>Streichquartett nr. 2, op. 17, Sz 67: III. Lento</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 2, BB 75, op. 17, Sz. 67: III. Lento</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>4</position><number>4</number><title>Streichquartett nr. 4, Sz 91: I. Allegro</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 4, BB 95, Sz. 91: I. Allegro</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>5</position><number>5</number><title>Streichquartett nr. 4, Sz 91: II. Prestissimo, con sordino</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 4, BB 95, Sz. 91: II. Prestissimo, con sordino</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>6</position><number>6</number><title>Streichquartett nr. 4, Sz 91: III. Non troppo lento</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 4, BB 95, Sz. 91: III. Non troppo lento</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>7</position><number>7</number><title>Streichquartett nr. 4, Sz 91: IV. Allegretto pizzicato</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 4, BB 95, Sz. 91: IV. Allegretto pizzicato</title><artist-credit><name-credit><artist><name>David Finckel</name></artist></name-credit><name-credit><artist><name>Eugene Drucker</name></artist></name-credit><name-credit><artist><name>Lawrence Dutton</name></artist></name-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit><name-credit><artist><name>Philip Setzer</name></artist></name-credit></artist-credit></recording></track><track><position>8</position><number>8</number><title>Streichquartett nr. 4, Sz 91: V. Allegro molto</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 4, BB 95, Sz. 91: V. Allegro molto</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>9</position><number>9</number><title>Streichquartett nr. 6, Sz 114: I. Mesto - Più mosso, pesante - Vivace</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 6, BB 119, Sz. 114: I. Mesto: Vivace</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>10</position><number>10</number><title>Streichquartett nr. 6, Sz 114: II. Mesto - Marcia</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 6, BB 119, Sz. 114: II. Mesto: Marcia</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>11</position><number>11</number><title>Streichquartett nr. 6, Sz 114: III. Mesto - Burletta</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 6, BB 119, Sz. 114: III. Mesto: Burletta (Moderato)</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track><track><position>12</position><number>12</number><title>Streichquartett nr. 6, Sz 114: IV. Mesto</title><artist-credit><name-credit><name>Béla Bartók</name><artist><name>Bartók Béla</name></artist></name-credit></artist-credit><recording><title>String Quartet no. 6, BB 119, Sz. 114: IV. Mesto</title><artist-credit><name-credit><artist><name>Emerson String Quartet</name></artist></name-credit></artist-credit></recording></track></track-list></medium></medium-list></release></metadata>
-'''
+musicbrainz = "dbfbd5fa-d303-4584-9ea2-8b6525fc999c"
 discogs = '''
 {
  "id": 1231299,
@@ -1093,8 +1424,16 @@ qobuz = '''
  "artist": {
   "name": "Emerson String Quartet"
  },
+ "artists": [
+  {
+   "name": "Emerson String Quartet",
+   "roles": [
+    "main-artist"
+   ]
+  }
+ ],
  "genres_list": [
-  "Classical"
+  "Classique"
  ],
  "image": {
   "large": "https://example.invalid/cover.jpg"
@@ -1104,117 +1443,278 @@ qobuz = '''
    {
     "title": "Bartók: String Quartet No. 1, BB 52, Op. 7, Sz. 40: I. Lento",
     "media_number": 1,
-    "track_number": 1
+    "track_number": 1,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 1, BB 52, Op. 7, Sz. 40: II. Allegretto",
     "media_number": 1,
-    "track_number": 2
+    "track_number": 2,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 1, BB 52, Op. 7, Sz. 40: III. Introduzione. Allegro - Allegro vivace",
     "media_number": 1,
-    "track_number": 3
+    "track_number": 3,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 3, BB 93, Sz.85: I. Prima parte (Moderato)",
     "media_number": 1,
-    "track_number": 4
+    "track_number": 4,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 3, BB 93, Sz.85: II. Seconda parte. Allegro - attacca: Ricapitulazione della prima parte. Moderato",
     "media_number": 1,
-    "track_number": 5
+    "track_number": 5,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 3, BB 93, Sz.85: III. Coda. Allegro molto",
     "media_number": 1,
-    "track_number": 6
+    "track_number": 6,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 5, BB 110, Sz.102: I. Allegro",
     "media_number": 1,
-    "track_number": 7
+    "track_number": 7,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 5, BB 110, Sz.102: II. Adagio molto",
     "media_number": 1,
-    "track_number": 8
+    "track_number": 8,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 5, Sz. 102: III. Scherzo. Alla bulgarese – Trio",
     "media_number": 1,
-    "track_number": 9
+    "track_number": 9,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 5, BB 110, Sz.102: IV. Andante",
     "media_number": 1,
-    "track_number": 10
+    "track_number": 10,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 5, BB 110, Sz.102: V. Finale. Allegro vivace",
     "media_number": 1,
-    "track_number": 11
+    "track_number": 11,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 2, BB 75, Op. 17, Sz. 67: I. Moderato",
     "media_number": 2,
-    "track_number": 1
+    "track_number": 1,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 2, Sz. 67: II. Allegro molto capriccioso",
     "media_number": 2,
-    "track_number": 2
+    "track_number": 2,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 2, BB 75, Op. 17, Sz. 67: III. Lento",
     "media_number": 2,
-    "track_number": 3
+    "track_number": 3,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 4, BB 95, Sz.91: I. Allegro",
     "media_number": 2,
-    "track_number": 4
+    "track_number": 4,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 4, Sz. 91: II. Prestissimo, con sordino",
     "media_number": 2,
-    "track_number": 5
+    "track_number": 5,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 4, Sz. 91: III. Non troppo lento",
     "media_number": 2,
-    "track_number": 6
+    "track_number": 6,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 4, Sz. 91: IV. Allegretto pizzicato",
     "media_number": 2,
-    "track_number": 7
+    "track_number": 7,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 4, BB 95, Sz.91: V. Allegro molto",
     "media_number": 2,
-    "track_number": 8
+    "track_number": 8,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 6, BB 119, Sz.114: I. Mesto - Vivace",
     "media_number": 2,
-    "track_number": 9
+    "track_number": 9,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 6, BB 119, Sz.114: II. Mesto - Marcia",
     "media_number": 2,
-    "track_number": 10
+    "track_number": 10,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 6, BB 119, Sz.114: III. Mesto - Burletta (Moderato)",
     "media_number": 2,
-    "track_number": 11
+    "track_number": 11,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    },
    {
     "title": "Bartók: String Quartet No. 6, BB 119, Sz.114: IV. Mesto",
     "media_number": 2,
-    "track_number": 12
+    "track_number": 12,
+    "performer": {
+     "name": "Emerson String Quartet"
+    },
+    "performers": "Emerson String Quartet, MainArtist, StringQuartet - Steven Paul, Producer - Wolf Erichson, Producer - Peter Länger, BalanceEngineer - Bela Bartok, Composer",
+    "composer": {
+     "name": "Béla Bartók"
+    }
    }
   ]
  }

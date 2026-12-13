@@ -1,17 +1,46 @@
 import re
 from abc import ABC, abstractmethod
-from collections import defaultdict
+from collections import Counter
 from collections.abc import Callable
-from copy import copy
 from itertools import chain
 from typing import Any
-
-import anyio.to_thread
+from urllib.parse import urlsplit
 
 from salmon import cfg
-from salmon.common import RE_USELESS_VERSION, fetch_genre, less_uppers, normalize_accents, split_genre
-from salmon.common.strings import join_artists, names_no_artist, reaches_various_threshold
-from salmon.errors import GenreNotInWhitelist
+from salmon.common import RE_USELESS_VERSION, fetch_genre, normalize_accents, split_genre
+from salmon.common.strings import (
+    join_artists,
+    names_no_artist,
+    reaches_various_threshold,
+    same_artist_key,
+    split_type_marker,
+    unbracketed,
+)
+from salmon.errors import GenreNotInWhitelist, ScrapeError
+from salmon.sources.base import Answer
+from salmon.tagger.tags import is_classical_genre
+
+
+def scrape_error_with_context(scraper: Any, url: str, error: ScrapeError) -> ScrapeError:
+    """`error` said again with the store, the release's URL and what the store answered (#980).
+
+    The URL has no query or fragment: those can carry tokens, and messages keep request URLs out. The parenthesis
+    holds the scraper's last answer (its status, and its page's title if it had one), and is left out when no answer
+    came back.
+    """
+    store = scraper.store or type(scraper).__name__
+    parts = urlsplit(url)
+    bare = f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path}"
+    answer: Answer | None = scraper.last_answer
+    seen = ""
+    if answer:
+        title = f', page titled "{answer.title}"' if answer.title else ""
+        seen = f" (HTTP {answer.status}{title})"
+    reason = str(error).strip().removeprefix(f"{store}: ") or type(error).__name__
+    # The store's status line says what the parenthesis already does.
+    if answer and reason == f"HTTP {answer.status}.":
+        return ScrapeError(f"{store}: could not read the release at {bare}{seen}.", error.payload)
+    return ScrapeError(f"{store}: could not read the release at {bare}{seen}: {reason}", error.payload)
 
 
 class MetadataMixin(ABC):
@@ -20,6 +49,14 @@ class MetadataMixin(ABC):
     is_json_api: bool
     fetch_page: Callable  # HTML path: BaseScraper.fetch_page
     fetch_data: Callable  # JSON path: defined on JSON source bases
+    store: str | None
+    last_answer: Answer | None
+
+    # Whether the parser reads the store's credits as it states them (ADR 0007, step 3). Its tracks' credits are then
+    # left as read, for the merge to decide, and any credit not marked a guess counts as the store's word. So the
+    # parser marks every credit it guessed in the track's "assumed_artists", gives each name and role once on a track,
+    # and writes each name as the store gives it, its guess marked under the same spelling.
+    states_credits: bool = False
 
     async def scrape_release_from_id(self, rls_id: str) -> dict[str, Any]:
         """Run a scrape from the release ID."""
@@ -30,7 +67,19 @@ class MetadataMixin(ABC):
         Scrape the metadata of a release and return a dictionary of scraped data.
         Data may vary depending on the source; unavailable keys will be left
         as None.
+
+        Raises:
+            ScrapeError: If the fetch or the parse fails. Its message names the store, the URL without its query,
+                and the status and title of the answer last received.
         """
+        try:
+            data = await self._read_release(url, rls_id)
+        except ScrapeError as e:
+            raise scrape_error_with_context(self, url, e) from e
+        return self._settle_release(data, url, rls_id)
+
+    async def _read_release(self, url, rls_id=None):
+        """The store's page or answer for `url`, parsed into the release's dictionary."""
         if self.is_json_api:
             soup = await self.fetch_data(url, rls_id=rls_id)
         else:
@@ -40,8 +89,7 @@ class MetadataMixin(ABC):
 
         data = {
             "title": self.parse_release_title(soup),
-            # MusicBrainz's cover parser makes a synchronous Cover Art Archive request.
-            "cover": await anyio.to_thread.run_sync(self.parse_cover_url, soup),
+            "cover": self.parse_cover_url(soup),
             "genres": standardize_genres(
                 [
                     g
@@ -66,12 +114,25 @@ class MetadataMixin(ABC):
             "source": None,
             "url": url,
         }
+        return data
 
+    def _settle_release(self, data: dict[str, Any], url, rls_id) -> dict[str, Any]:
+        """The parsed release with its URLs, artists, tracks, type and label settled."""
         if rls_id:
             data["url"] = self.format_url(rls_id=rls_id, rls_name=data["title"])
         data["urls"] = [data["url"]]
-        data["artists"], data["tracks"] = generate_artists(data["tracks"])
-        data["tracks"] = append_remixers_to_track_titles(data["tracks"])
+        if self.states_credits:
+            # The tracks' credits stay as read, for the merge to decide, and their titles as the store gives them,
+            # remixes included; the release's credits, which the type and label are read from below, are built as for
+            # any other store. generate_artists replaces each track's credits: on a copy of each track, the tracks
+            # keep theirs.
+            copied = {
+                disc: {num: dict(track) for num, track in tracks.items()} for disc, tracks in data["tracks"].items()
+            }
+            data["artists"] = generate_artists(copied)[0]
+        else:
+            data["artists"], data["tracks"] = generate_artists(data["tracks"])
+            data["tracks"] = append_remixers_to_track_titles(data["tracks"])
         data["tracks"] = assign_track_totals(data["tracks"])
         data["title"], data["rls_type"] = self.determine_rls_type(data)
         data["label"] = self.process_label(data)
@@ -86,6 +147,7 @@ class MetadataMixin(ABC):
         discno: int | str,
         artists: list[tuple[str, str]],
         title: str,
+        version: str | None = None,
         replay_gain: float | None = None,
         peak: float | None = None,
         format_: str | None = None,
@@ -107,6 +169,8 @@ class MetadataMixin(ABC):
             discno: Disc number.
             artists: List of (artist_name, role) tuples.
             title: Track title.
+            version: The track's version, when the store gives it apart from the title ("PNAU Remix"): the merge
+                decides how the two are written.
             replay_gain: Replay gain value.
             peak: Peak value.
             format_: Audio format/quality.
@@ -133,6 +197,7 @@ class MetadataMixin(ABC):
             "disctotal": None,  # Same ^
             "artists": artists,
             "title": title,
+            "version": version,
             "replay_gain": replay_gain,
             "peak": peak,
             "explicit": explicit,
@@ -155,7 +220,7 @@ class MetadataMixin(ABC):
         tracks = [track for disc in data["tracks"].values() for track in disc.values()]
 
         num_tracks = len(tracks)
-        base_titles = {strip_base_title(track["title"]) for track in tracks}
+        base_titles = {strip_base_title(title_with_version(track["title"], track.get("version"))) for track in tracks}
         main_artists = {artist[0] for artist in data.get("artists", []) if artist[1] == "main"}
 
         title = data["title"]
@@ -164,8 +229,8 @@ class MetadataMixin(ABC):
         # --- Title-based overrides ---
         if re.search(r"\bE\.?P\.?\b", title, re.IGNORECASE):
             return strip_ep_suffix(title), "EP"
-        if re.search(r"-? *Single$", title, re.IGNORECASE):
-            return re.sub(r"-? *Single$", "", title, flags=re.IGNORECASE).strip(), "Single"
+        if (marked := split_type_marker(title, bare=False)).rls_type == "Single":
+            return marked.title.strip(), "Single"
         elif re.search(r"original.*soundtrack", data["title"], flags=re.IGNORECASE):
             return data["title"], "Soundtrack"
 
@@ -182,7 +247,11 @@ class MetadataMixin(ABC):
             return title, "EP"
 
         # At that point, it should be a kind of album, but which one
-        remix_count = sum(1 for t in tracks if re.search(r"(mix|remix)", t["title"], re.IGNORECASE))
+        remix_count = sum(
+            1
+            for t in tracks
+            if re.search(r"(mix|remix)", title_with_version(t["title"], t.get("version")), re.IGNORECASE)
+        )
         if remix_count / max(1, num_tracks) >= 0.5:
             return title, "Remix"
         # If rls_type was actually passed (but not album, we have other possibilities), let's try to return that
@@ -254,45 +323,68 @@ class MetadataMixin(ABC):
 
     @staticmethod
     def parse_title(title, version):
-        """
-        Return a filtered title; all those parenthetical phrases belong
-        in album info. We also filter out featured artists, since those are
-        parsed with the artists.
-        """
-        if cfg.upload.formatting.strip_useless_versions:
-            base = RE_USELESS_VERSION.sub("", title).strip()
-            strip_set = {
-                "original mix",
-                "original",
-                "remastered",
-                "clean",
-                "album edition",
-                "album mix",
-                title.lower(),
-            }
-        else:
-            base = title.strip()
-            strip_set = {title.lower()}
-
-        if version:
-            version = re.sub(r"[\(\)\[\]]", "", version)
-            if version.lower() not in strip_set and version.lower() not in base.lower():
-                base += f" ({version})"
-        return base
+        """The title with its version, as the merge writes a store's (title_with_version), a featuring version kept:
+        a store that folds its titles (Tidal) reads its guests from the title."""
+        return title_with_version(title, version, keep_featuring=True)
 
 
-# What a store appends to a title to say the release is an EP: "Title - EP" (any dash, with a space before it, so
-# "MAX-EP" stays a name), "Title (EP)", "Title [EP]".
-RE_EP_STORE_SUFFIX = re.compile(
-    r"(?:\s+[-‐-―]\s*E\.?P\.?|\s*\(\s*E\.?P\.?\s*\)|\s*\[\s*E\.?P\.?\s*\])\s*$", re.IGNORECASE
-)
-# "EP" ending the title itself: "Title EP".
-RE_EP_TITLE_SUFFIX = re.compile(r"\s+E\.?P\.?\s*$", re.IGNORECASE)
+def title_with_version(title, version, keep_featuring=False, keep_title_featuring=False):
+    """A store's title written with its version, the one place the two become one string: by strip_useless_versions,
+    a useless version is dropped ("Original Mix", "Remastered", a featuring clause either ends in, unless
+    `keep_featuring` for the version's or `keep_title_featuring` for the title's), and one already in the title is not
+    added again. folded_title, by contrast, joins them as the store does."""
+    if strip := cfg.upload.formatting.strip_useless_versions:
+        kept = keep_title_featuring and featuring_clause(title)
+        base = title.strip() if kept else RE_USELESS_VERSION.sub("", title).strip()
+        strip_set = {
+            "original mix",
+            "original",
+            "remastered",
+            "clean",
+            "album edition",
+            "album mix",
+            title.lower(),
+        }
+    else:
+        base = title.strip()
+        strip_set = {title.lower()}
+
+    if strip and not keep_featuring and (version := unbracketed(version)) and featuring_clause(f"({version})"):
+        version = None  # "ft. Mary J Blige": the guest credit says it.
+    if version := unbracketed(version):
+        # Already in the title's version part (from its first bracket or dash) from a word's start, brackets aside:
+        # "Live" is in "Song (Live)", not in "Alive" nor "Live and Let Die", and "Remaster" in "(Remastered 2011)", as
+        # "Live" is in "(Lively Mix)".
+        plain = re.sub(r"[\(\)\[\]]", "", version).lower()
+        said = re.search(r"[\(\[]|\s[-\u2013\u2014]\s", base)
+        flat = re.sub(r"[\(\)\[\]]", "", base[said.start() :] if said else "").lower()
+        if plain not in strip_set and not re.search(rf"(?<!\w){re.escape(plain)}", flat):
+            # A version in brackets of its own at both ends ("(A) (B)") isn't wrapped in one more.
+            base += f" {version}" if version[0] in "([" and version[-1] in ")]" else f" ({version})"
+    return base
+
+
+def featuring_clause(text):
+    """The text before a featuring clause it ends in, and the names the clause gives: "Pre (feat. A & B)" gives
+    ("Pre", "A & B"). None when it ends in none."""
+    match = _RE_TRAILING_GROUP.search(text)
+    feat = match and _RE_FEATURING_GROUP.match(match["group"])
+    return (text[: match.start()].rstrip(), match["group"][feat.end() :].strip()) if match and feat else None
+
+
+def folded_title(track) -> str | None:
+    """The track's title with its version, as the store folds them on its own page ("Cold Heart (PNAU Remix)").
+
+    What reads a store's title before the merge decides it (pairing, the release type, the merge's remixer read) reads
+    this, so a version kept apart is still seen there.
+    """
+    title, version = track["title"], track.get("version")
+    return f"{title} ({version})" if title and version else title
 
 
 def ends_with_ep(title):
     """Whether an EP marker ends the title, a store's or a bare "EP", whatever strip_ep_from_title says."""
-    return bool(RE_EP_STORE_SUFFIX.search(title) or RE_EP_TITLE_SUFFIX.search(title))
+    return split_type_marker(title).rls_type == "EP"
 
 
 def strip_ep_suffix(title):
@@ -303,10 +395,8 @@ def strip_ep_suffix(title):
     title ("Title EP") goes only with strip_ep_from_title, as it is often part of the
     release's name. An "EP" inside the title ("The EP Sessions") is part of it and stays.
     """
-    stripped = RE_EP_STORE_SUFFIX.sub("", title)
-    if stripped == title and cfg.upload.formatting.strip_ep_from_title:
-        stripped = RE_EP_TITLE_SUFFIX.sub("", title)
-    return stripped.strip() or title
+    marked = split_type_marker(title, bare=cfg.upload.formatting.strip_ep_from_title)
+    return (marked.title if marked.rls_type == "EP" else title).strip() or title
 
 
 def label_names_a_main_artist(label: str, artists) -> bool:
@@ -332,74 +422,109 @@ def determine_label_type(label, artists):
     return label
 
 
-def _generate_artist_pool_lower_case(tracks):
+def artist_spellings(tracks):
+    """Each name's spelling on the release, by its accent-folded lower case: of two spellings, the one with fewer
+    capitals ("Kool & the Gang" over "Kool & The Gang"), then the one on more tracks, then the first seen. The
+    tracks' order decides only a full tie: the merge moves the tracks a store pairs to the end of their disc."""
+    on_tracks = Counter(
+        name
+        for track in chain.from_iterable([d.values() for d in tracks.values()])
+        for name in dict.fromkeys(name for name, _ in track["artists"])
+    )
     artist_pool = {}
-    for track in chain.from_iterable([d.values() for d in tracks.values()]):
-        for name, _ in track["artists"]:
-            strip_name = normalize_accents(name.lower())
-            if strip_name not in artist_pool:
-                artist_pool[strip_name] = name
-            elif artist_pool[strip_name] != name:
-                artist_pool[strip_name] = less_uppers(artist_pool[strip_name], name)
+    for name, count in on_tracks.items():
+        strip_name = normalize_accents(name.lower())
+        kept = artist_pool.get(strip_name)
+        if kept is None or (_lowers(name), count) > (_lowers(kept), on_tracks[kept]):
+            artist_pool[strip_name] = name
     return artist_pool
+
+
+def _lowers(name):
+    return sum(1 for c in name if c.islower())
 
 
 def generate_artists(tracks):
     """
     Generate a list of artist tuples from the artists of each individual
     track, then run all the artists through the filter/fixer that
-    attempts to remedy bad splitting.
+    attempts to remedy bad splitting. A store's parse, before any decision:
+    after one, `artists_from_tracks` builds them without joining (#1188).
     """
-    artist_pool = _generate_artist_pool_lower_case(tracks)
+    return filter_artists(_release_artists(tracks), tracks)
+
+
+def artists_from_tracks(tracks):
+    """The release's artists and its tracks, as `generate_artists` gives them, without joining a split name: each name
+    in its release-wide spelling, main and guest one credit per name on a track, the release's artists the tracks' in
+    order. For the credits after a decision, which decides the join once (`_join_split_names`, #1188), and after the
+    review's trac[k]s edit, where what the user types is final."""
+    return filter_artists(_release_artists(tracks), tracks, repair=False)
+
+
+def _release_artists(tracks):
+    """Every track's credits, each name in its release-wide spelling, once each, in the tracks' order."""
+    artist_pool = artist_spellings(tracks)
     artists = []
     for track in chain.from_iterable([d.values() for d in tracks.values()]):
         for name, import_ in track["artists"]:
             name = artist_pool[normalize_accents(name.lower())]
             if (name, import_) not in artists:
                 artists.append((name, import_))
-    artists, tracks = filter_artists(artists, tracks)
-    return artists, tracks
+    return artists
 
 
-def filter_artists(artists, tracks=None):
+def filter_artists(artists, tracks=None, *, repair=True):
     """
-    Takes a list of artist tuples, as [(artist, importance), ], and checks for
+    Takes a list of artist tuples, as [(artist, importance), ], and repairs
     badly split artists, such as Leslie Odom, Jr. (one artist) --> Leslie Odom
-    / Jr. (two artists). Every combination of artist pairs will be compared to
-    all others, utilizing length differences to make it more efficient, as if
-    it matters with this piece of shit, and if a stripped/sanitized ordering
-    matches a larger artist, the smaller/fragmented artists will be removed
-    from the pool.
+    / Jr. (two artists): two names whose stripped forms, joined either way,
+    give a third name on the release are its parts. On each track, a role
+    holding every part of a name gets the whole name in their place. With
+    tracks, the release's artists are then the tracks' artists, as repaired.
+    Without `repair`, nothing is joined: the tracks' names are only spelled
+    and deduplicated.
     """
-    to_replace = construct_replacement_list(artists)
-    artists = fix_artists_list(artists, to_replace)
+    to_replace = construct_replacement_list(artists) if repair else []
     if tracks:
-        artist_pool = _generate_artist_pool_lower_case(tracks)
+        artist_pool = artist_spellings(tracks)
         for _dnum, disc in tracks.items():
             for _tnum, track in disc.items():
-                # Deduplicate the artists before passing them to fix_artists_list. Main and guest, the ARTIST credit,
-                # are one credit per name; another role (remixer, arranger, ...) is kept beside it.
+                repaired = fix_artists_list(
+                    list(
+                        dict.fromkeys(
+                            (artist_pool[normalize_accents(art.lower())], imp) for art, imp in track["artists"]
+                        )
+                    ),
+                    to_replace,
+                )
+                # Then deduplicate, so a name joined back counts too. Main and guest, the ARTIST credit, are one credit
+                # per name; another role (remixer, arranger, ...) is kept beside it.
                 deduplicated_artists = []
                 seen_normalized = set()
 
-                for art, imp in track["artists"]:
+                for art, imp in repaired:
                     normalized_art = (normalize_accents(art.lower()), imp if imp not in {"main", "guest"} else "")
                     if normalized_art not in seen_normalized:
                         deduplicated_artists.append((art, imp))  # Add the original artist with the importance
                         seen_normalized.add(normalized_art)
 
-                track["artists"] = fix_artists_list(
-                    [(artist_pool[normalize_accents(art.lower())], imp) for art, imp in deduplicated_artists],
-                    to_replace,
-                )
+                track["artists"] = deduplicated_artists
+        # The release's artists are its tracks' artists, as repaired: a name joined on no track is joined nowhere.
+        artists = list(
+            dict.fromkeys(credit for disc in tracks.values() for track in disc.values() for credit in track["artists"])
+        )
+    else:
+        artists = fix_artists_list(artists, to_replace)
     return artists, tracks
 
 
 def construct_replacement_list(artists: list[tuple[str, str]]) -> list[tuple[list[str], str]]:
     """
-    Create the list of artists-to-replace. It compares a stripped version
-    of each artist to combined versions of other artists in ascending
-    length order.
+    Create the list of artists-to-replace: each pair of names whose
+    stripped forms, joined in either order, are another name's. Each name
+    counts once, whatever its roles, and a name with no letters or digits
+    is no part of another.
 
     Args:
         artists: List of (artist_name, importance) tuples.
@@ -410,47 +535,54 @@ def construct_replacement_list(artists: list[tuple[str, str]]) -> list[tuple[lis
     to_replace: list[tuple[list[str], str]] = []
     # Build artist pool with normalized names
     unsorted_pool: list[list[str]] = []
-    for artist_name, _ in artists:
-        stripped = "".join(s for s in str(artist_name) if s.isalnum()).replace(" ", "")
+    # Each name once, whatever its roles, so a name never pairs with itself; a name of punctuation only ("!!!") is
+    # no part of another.
+    for artist_name in dict.fromkeys(str(name) for name, _ in artists):
+        stripped = "".join(s for s in artist_name if s.isalnum()).replace(" ", "")
         normalized_result = normalize_accents(stripped)
         # normalize_accents returns str when given single argument
         normalized = str(normalized_result).lower() if normalized_result else ""
-        unsorted_pool.append([normalized, str(artist_name)])
+        if normalized:
+            # The whole name also as the decision keys it, so "Simon and Garfunkel" is "Simon" and "Garfunkel" too.
+            unsorted_pool.append([normalized, artist_name, same_artist_key(artist_name)])
     artist_pool: list[list[str]] = sorted(unsorted_pool, key=lambda x: len(x[0]))
     for i, pri_a_raw in enumerate(artist_pool):
         for other_a in reversed(artist_pool[0:i]):
-            current_replacements = [pri_a_raw[1]]
-            pri_a = copy(pri_a_raw)
-            pri_a[0] = other_a[0] + pri_a[0]
-            current_replacements.append(other_a[1])
+            current_replacements = [pri_a_raw[1], other_a[1]]
+            # Either part may come first: "Simon" and "Garfunkel", or "Leslie Odom" and "Jr.".
+            joined = {other_a[0] + pri_a_raw[0], pri_a_raw[0] + other_a[0]}
             for artist_to_compare in artist_pool[i:]:
-                if pri_a[0] == artist_to_compare[0]:
+                if artist_to_compare[0] in joined or artist_to_compare[2] in joined:
                     to_replace.append((current_replacements, artist_to_compare[1]))
     return to_replace
 
 
-def fix_artists_list(original_artists, to_replace):
+def fix_artists_list(original_artists, to_replace, joined=None):
     """
-    Iterate over the replacement list and remove any artists
-    that need to be replaced. If the replacement is not present in the
-    artists list, add it. All artist types are iterated through individually.
+    Join each badly split name back: in a role where every part of it is
+    credited, the parts go and the whole name is credited once, in the
+    first place its parts or the whole held. A role holding only some of
+    the parts ("Jr." alone, beside another name) is left as it is, and so
+    is every other role. With `joined` (a dict), each part credit joined
+    is recorded there with the whole name it ended up in.
     """
-    artists_by_type = defaultdict(list)
-    for artist, importa in original_artists:
-        artists_by_type[importa].append(artist)
-
-    for artist_type, artists in artists_by_type.items():
+    for artist_type in dict.fromkeys(importa for _, importa in original_artists):
         for replaceds, replacement in to_replace:
-            found = False
-            for artist in sorted(artists, key=lambda a: len(a)):
-                if any(artist == r for r in replaceds) and (artist, artist_type) in original_artists:
-                    original_artists.remove((artist, artist_type))
-                else:
-                    continue
-                if artist == replacement:
-                    found = True
-            if not found and (replacement, artist_type) not in original_artists:
-                original_artists.append((replacement, artist_type))
+            if not all((part, artist_type) in original_artists for part in replaceds):
+                continue
+            credits = [
+                (name, artist_type) for name in (*replaceds, replacement) if (name, artist_type) in original_artists
+            ]
+            first = min(original_artists.index(credit) for credit in credits)
+            for credit in credits:
+                original_artists.remove(credit)
+            if joined is not None:
+                parts = {credit for credit in credits if credit[0] != replacement}
+                for credit, whole in joined.items():
+                    if credit[1] == artist_type and (whole, artist_type) in parts:  # joined again, into a longer name
+                        joined[credit] = replacement
+                joined.update(dict.fromkeys(parts, replacement))
+            original_artists.insert(first, (replacement, artist_type))
 
     return original_artists
 
@@ -480,6 +612,17 @@ def append_remixers_to_track_titles(data):
     return data
 
 
+def add_track(tracks, disc, number, track):
+    """Put a track at its place on the disc. A store answer with two tracks at one place is refused, as keeping either
+    would lose the other (#968)."""
+    if number in tracks[disc]:
+        # Discogs writes "-" for an entry with no number.
+        if any(char.isalnum() for char in str(number)):
+            raise ScrapeError(f"Disc {disc} has two tracks numbered {number}.")
+        raise ScrapeError(f"Disc {disc} has two tracks with no number.")
+    tracks[disc][number] = track
+
+
 def assign_track_totals(data):
     for dnum, disc in data.items():
         for tnum, _track in disc.items():
@@ -493,6 +636,14 @@ def _is_separate_word_in_combination(generic, combined):
     generic = generic.lower()
     combined_parts = re.split(r"\s*/\s*|\s*&\s*|\s+and\s+", combined.lower())
     return generic in combined_parts
+
+
+def is_classical_release(genres) -> bool:
+    """Whether these genres, a store's as sent or the release's merged ones, name a classical genre, read through
+    salmon's genre table ("Classique→Opéra" is Classical and Opera): the stating stores' gate for their classical roles
+    (EXTRA_ROLES), and clean_metadata's for its classical rule. Standardizing genres already standardized changes
+    nothing."""
+    return any(is_classical_genre(genre) for genre in standardize_genres([genre for genre in genres if genre]))
 
 
 def standardize_genres(genres):

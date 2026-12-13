@@ -39,7 +39,10 @@ Manual installation instructions can be found on the [Wiki](https://github.com/s
 ### 🔹  Install smoked-salmon 
 These steps use [`uv`](https://github.com/astral-sh/uv) for installing the *smoked-salmon* package. [`pipx`](https://github.com/pypa/pipx) also works.
 Installing with pip is not recommended because uv (and pipx) manage python versions and isolate the *smoked-salmon* installation from the system python installation.
-If smoked-salmon runs on Python 3.14 or later (uv may pick it on a fresh install), spectral images are uploaded uncompressed because oxipng is not available for it yet; to have them compressed, install with `uv tool install --python 3.13 git+https://github.com/smokin-salmon/smoked-salmon` instead, or install the oxipng program (winget, scoop, brew, apt, or its [GitHub releases](https://github.com/oxipng/oxipng/releases)), which salmon uses when it finds it.
+
+The install lines below follow the `stable` branch, which moves only when a version is released. Without `@stable`, uv installs the development version, `master`, like the `:alpha` Docker image. To see which one you have, run `uv tool list --show-version-specifiers`: an install that shows salmon without `@stable` follows `master`. To switch it, run once: `uv tool install --force git+https://github.com/smokin-salmon/smoked-salmon@stable`. This takes you back to the latest release. Fixes merged since then come with the next one.
+
+If smoked-salmon runs on Python 3.14 or later (uv may pick it on a fresh install), spectral images are uploaded uncompressed because oxipng is not available for it yet; to have them compressed, install with `uv tool install --python 3.13 git+https://github.com/smokin-salmon/smoked-salmon@stable` instead, or install the oxipng program (winget, scoop, brew, apt, or its [GitHub releases](https://github.com/oxipng/oxipng/releases)), which salmon uses when it finds it.
 
 #### Linux
 1. Install system packages:
@@ -55,7 +58,7 @@ If smoked-salmon runs on Python 3.14 or later (uv may pick it on a fresh install
 
 3. Install smoked-salmon package from github:
 	```bash
-	uv tool install git+https://github.com/smokin-salmon/smoked-salmon
+	uv tool install git+https://github.com/smokin-salmon/smoked-salmon@stable
 	```
 
 #### Windows
@@ -85,7 +88,7 @@ Run these commands in **PowerShell** (Start menu, "Windows PowerShell"), not in 
 
 4. Install smoked-salmon package from github:
 	```powershell
-	uv tool install git+https://github.com/smokin-salmon/smoked-salmon
+	uv tool install git+https://github.com/smokin-salmon/smoked-salmon@stable
 	```
     smoked-salmon has no window or Start menu entry: you type `salmon` in PowerShell (see Initial Setup below).
     If PowerShell says `salmon` is not recognized, run `uv tool update-shell`, then open a new PowerShell window.
@@ -108,7 +111,7 @@ Run these commands in **PowerShell** (Start menu, "Windows PowerShell"), not in 
 
 4. Install smoked-salmon package from github:
 	```bash
-	uv tool install git+https://github.com/smokin-salmon/smoked-salmon
+	uv tool install git+https://github.com/smokin-salmon/smoked-salmon@stable
 	```
 
 ### 🔹  Initial Setup
@@ -148,10 +151,10 @@ Feedback on this guide is welcome.
 1. Pull the image:
 
    ```bash
-   # Stable release
+   # Stable release (equivalent to `uv tool install git+...@stable`)
    docker pull ghcr.io/smokin-salmon/smoked-salmon:latest
 
-   # Alpha (built on every push to master, equivalent to `uv tool install git+...`)
+   # Alpha (built on every push to master, equivalent to `uv tool install git+...` with no `@stable`)
    docker pull ghcr.io/smokin-salmon/smoked-salmon:alpha
    ```
 
@@ -401,6 +404,12 @@ seedbox copy or client add is a 3.
 
 You can get help directly from the CLI by appending --help to any command. This is especially useful for the up command which has a lot of possible options.
 
+### Request lossy approval after uploading
+
+Run `salmon report 12345 --tracker RED` or pass a RED or OPS torrent permalink to report your own FLAC upload. RED selects Lossy WEB or Lossy Master from the torrent’s media. OPS uses one approval category.
+
+Add `--folder PATH` to upload spectral evidence before final confirmation. Use `--dry-run` to preview the report without contacting the tracker. The same workflow is available under **Tools → Lossy approval report**.
+
 ### 🌐 Spectral Viewer for `up`
 When `up` reaches spectral review, it starts a small web server and prints the link to the spectrals page (by default `http://localhost:55110/spectrals`); the server stops when you continue. If salmon runs on another machine or in Docker, set `display_host` under `[upload.spectrals_viewer]` to that machine's address so the printed link works. Set `native_spectrals_viewer = true` to open the images locally instead: in a terminal that speaks the Kitty graphics protocol (kitty, Ghostty, WezTerm...), salmon shows them in the terminal itself, a track at a time (← and → move between tracks, Enter goes on, q stops early), and this works over SSH too; elsewhere it opens feh (or, without feh, your desktop's default image viewer), Quick Look or the default Windows viewer. Set `terminal_spectrals_viewer = false` to always use those. This viewer is separate from `salmon web` below.
 
@@ -422,7 +431,11 @@ The pages:
 * **Convert** – transcode, downconvert and compress.
 * **Tag** – `salmon tag`.
 * **Search** – look up an album in the stores and read its metadata.
-* **Tools** – the description generator (`salmon descgen`) and image uploads (`salmon images up`).
+* **Tools** – the description generator (`salmon descgen`), image uploads (`salmon images up`), and approval reports for eligible self-uploaded RED/OPS FLAC torrents (`salmon report`). An optional album folder supplies full and zoomed spectral images for the report. The images go to the configured spectral host before final confirmation. Without a folder, only the comment and optional source URL are included. Print-only skips spectral generation and stays offline.
+* **Settings** – each tracker's session cookie and API key: paste a new one, and salmon saves it in your config
+  file, keeping its comments, then runs the connection check. Jobs started after a save use it, with no restart. The
+  page shows whether each is set, never the value. Opened over plain HTTP from another machine, it warns that a
+  save sends the cookie unencrypted and asks again before saving. Any other change to the config still needs a restart.
 * **Cross-upload** – `salmon cross-upload`, from torrent IDs or URLs.
 * **Jobs** – every job with its live log, the questions it waits on, and a cancel button.
 
@@ -551,6 +564,7 @@ For **normal installs**:
 ```bash
 uv tool upgrade salmon
 ```
+It keeps what you installed: an install made with `@stable` gets the latest release, one made without it gets the latest `master` (see Install smoked-salmon to switch).
 
 If it says the current Python version does not satisfy `Python>=3.13` (an install made on Python 3.11 or 3.12),
 run this once; uv downloads Python 3.13 if it's missing:

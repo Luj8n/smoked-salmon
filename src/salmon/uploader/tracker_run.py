@@ -1,7 +1,7 @@
 """One tracker's turn in an upload run, and what the turns of a run share."""
 
 import enum
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, cast
 
 import asyncclick as click
@@ -20,11 +20,14 @@ from salmon.uploader.conversion_choice import (
 )
 from salmon.uploader.conversion_upload import execute_downconversion_tasks
 from salmon.uploader.cover_upload import resolve_cover_url
-from salmon.uploader.dupe_checker import print_torrents
+from salmon.uploader.dupe_checker import choose_source_flac, print_torrents
+from salmon.uploader.held_edition import edition_in_group, edition_of_source, in_edition_of
+from salmon.uploader.missing_formats import EditionHoldings, edition_holdings, holdings_for_turn
 from salmon.uploader.request_checker import check_requests
 from salmon.uploader.seedbox import UploadManager
 from salmon.uploader.spectrals import SpectralsDeclined, SpectralUploads, post_upload_spectral_check
 from salmon.uploader.upload import upload_and_report
+from salmon.uploader.upload_checks import _do_not_upload_refusal
 
 if TYPE_CHECKING:
     from salmon.trackers.base import BaseGazelleApi
@@ -50,6 +53,7 @@ class ReleaseToUpload:
     flac_group: dict[str, Any] | None
     given_cover_url: str | None
     remove_downloaded_cover_image: bool
+    torrent_notes: str | None = None  # The user's notes for the top of every torrent description
 
 
 @dataclass(kw_only=True)
@@ -77,6 +81,9 @@ class Turn(enum.Enum):
     ENDED = enum.auto()  # Ran to its end, whether or not anything went up: the loop may say it is done
     # Refused at the cover, or without the spectrals that failed: skipped, and nothing was sent
     SKIPPED = enum.auto()
+    # The user chose to upload only what the edition is missing, and it holds everything: skipped as the user's
+    # choice, as at the group question, and nothing was sent (#1169)
+    NOTHING_MISSING = enum.auto()
 
 
 def converted_from_note(conversion: dict[str, Any] | None, url: str | None) -> str | None:
@@ -103,14 +110,92 @@ def _say_declined(declined: SpectralsDeclined, uploaded: list[str]) -> None:
             click.echo(f"  {line}")
 
 
+async def _upload_edition(
+    gazelle_site: "BaseGazelleApi", release: ReleaseToUpload, group_id: int | None, fetched_group: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """The metadata to upload under on this tracker (see held_edition); None when its list forbids that edition."""
+    if release.flac_url and release.source_flac is not None:
+        metadata = await edition_of_source(gazelle_site, release.source_flac, release.metadata)
+    else:
+        metadata = await edition_in_group(gazelle_site, group_id, release.metadata, fetched_group)
+    # The reviewed fields passed the list; the site's wording (its edition title, a label's words) may not.
+    if metadata is not release.metadata and _do_not_upload_refusal(gazelle_site.site_code, metadata) is not None:
+        return None
+    return metadata
+
+
+async def _only_missing(
+    release: ReleaseToUpload, gazelle_site: "BaseGazelleApi", run: TrackerRun, group: dict[str, Any]
+) -> tuple[ReleaseToUpload, EditionHoldings] | Turn:
+    """The release to upload when only what the edition is missing goes up, and what it holds; or the turn's end.
+
+    A held source is not uploaded: its conversions are filed as transcodes of the held torrent, as --skip-flac-upload
+    files them.
+    """
+    site = gazelle_site.site_string
+    # Several held sources are asked about first: what else the edition holds is read in the one picked.
+    sources = edition_holdings(group, release.metadata, {}).source.torrents
+    held_source = sources[0] if len(sources) == 1 else None
+    if len(sources) > 1 and (held_source := await choose_source_flac(group, release.metadata)) is None:
+        click.secho(f"\nNot picking a held FLAC: skipping {site}.", fg="red", bold=True)
+        run.failed_trackers.append(site)
+        return Turn.SKIPPED
+    holdings = holdings_for_turn(
+        site, group, release.metadata, release.rls_data, release.track_data, release.conversions, held_source
+    )
+    if holdings.nothing_missing:
+        click.secho(f"\n{site} has every format of this upload: skipping it.", fg="yellow", bold=True)
+        run.failed_trackers.append(site)
+        return Turn.NOTHING_MISSING
+    if held_source is None:
+        return release, holdings
+    if run.spectrals_after:
+        # As --skip-flac-upload refuses --spectrals-after: its check runs on our FLAC, once it is up.
+        click.secho(
+            f"\nNot uploading only the missing formats to {site} with --spectrals-after: the spectral check needs our "
+            f"FLAC up first. Skipping {site}.",
+            fg="red",
+            bold=True,
+        )
+        run.failed_trackers.append(site)
+        return Turn.SKIPPED
+    flac_url = f"{gazelle_site.base_url}/torrents.php?torrentid={held_source['id']}"
+    return replace(release, source_flac=held_source, flac_url=flac_url, flac_group=group), holdings
+
+
+def _conversions_lost(run: TrackerRun, gazelle_site: "BaseGazelleApi", release: ReleaseToUpload) -> None:
+    """Count the tracker as failed when conversions were wanted and cannot be offered for it."""
+    if _applicable_conversions(
+        get_downconversion_options(release.rls_data, release.track_data, quiet=True),
+        release.conversions,
+    ):
+        run.failed_trackers.append(gazelle_site.site_string)
+
+
 async def upload_to_tracker(
-    release: ReleaseToUpload, gazelle_site: "BaseGazelleApi", group_id: int | None, run: TrackerRun
+    release: ReleaseToUpload,
+    gazelle_site: "BaseGazelleApi",
+    group_id: int | None,
+    run: TrackerRun,
+    fetched_group: dict[str, Any] | None = None,  # {} = the fetch failed: do not fetch again
+    *,
+    only_missing: dict[str, Any] | None = None,
 ) -> Turn:
     """Upload the release to one tracker: its cover, spectrals, request, torrent and conversions.
 
     A tracker's error ends its turn, recorded in run.failed_trackers. An abort goes up to the loop, with run as it
     stood.
+
+    only_missing is the group, as fetched, when the user chose to upload only what its edition is missing (#1169): a
+    held source is not uploaded, and its conversions are made from our files and filed as transcodes of the held
+    torrent, as --skip-flac-upload does; a held conversion is not made.
     """
+    holdings = None
+    if only_missing is not None:
+        only = await _only_missing(release, gazelle_site, run, only_missing)
+        if isinstance(only, Turn):
+            return only
+        release, holdings = only
     # Handle cover image for this tracker
     proceed, cover_url = await resolve_cover_url(
         gazelle_site,
@@ -143,16 +228,29 @@ async def upload_to_tracker(
         if not release.flac_url and not run.request_id and cfg.upload.requests.check_requests:
             run.request_id = await check_requests(gazelle_site, release.searchstrs)
 
-        held: set[str] = set()
+        metadata = await _upload_edition(gazelle_site, release, group_id, fetched_group)
+        if metadata is None:
+            run.failed_trackers.append(gazelle_site.site_string)
+            return Turn.SKIPPED
+        # What the edition holds, as said already; recomputed from the group printed after the upload.
+        held: set[str] = holdings.held_conversions if holdings is not None else set()
         if release.flac_url and release.source_flac is not None:
             click.secho(f"\nNot uploading the FLAC: transcoding from {release.flac_url}", fg="yellow")
             url = release.flac_url
-            held = _held_conversions(
-                release.flac_group or {},
-                release.metadata,
-                release.source_flac,
-                release.rls_data,
-                release.track_data,
+            same_edition = in_edition_of(release.source_flac, metadata)
+            # What was decided holds when the conversions go into the held FLAC's edition; filed under ours (the
+            # site's fields declined), they are weighed against ours, as --skip-flac-upload weighs them.
+            held = (
+                holdings.held_conversions
+                if holdings is not None and same_edition
+                else _held_conversions(
+                    release.flac_group or {},
+                    metadata,
+                    release.source_flac,
+                    release.rls_data,
+                    release.track_data,
+                    same_edition=same_edition,
+                )
             )
         else:
             group_link = f"{gazelle_site.base_url}/torrents.php?id={group_id}" if group_id else release.source_url
@@ -160,7 +258,7 @@ async def upload_to_tracker(
                 gazelle_site,
                 release.path,
                 group_id,
-                release.metadata,
+                metadata,
                 cover_url,
                 release.track_data,
                 release.hybrid,
@@ -173,6 +271,7 @@ async def upload_to_tracker(
                 run.seedbox_uploader,
                 source=release.source,
                 conversion_note=converted_from_note(release.conversion, group_link),
+                torrent_notes=release.torrent_notes,
             )
 
             run.request_id = None
@@ -181,22 +280,28 @@ async def upload_to_tracker(
             if not group_id:
                 # Conversions sent with no group id would each start a new group beside this one.
                 click.secho(f"\nNo group id came back for {url}: no conversions are offered for it.", fg="yellow")
-                if _applicable_conversions(
-                    get_downconversion_options(release.rls_data, release.track_data, quiet=True),
-                    release.conversions,
-                ):
-                    run.failed_trackers.append(gazelle_site.site_string)
+                _conversions_lost(run, gazelle_site, release)
             elif not dryrun.active():
-                group = await print_torrents(gazelle_site, group_id, highlight_torrent_id=torrent_id)
-                # Read from the group just printed: no request of its own.
-                held = _held_conversions(
-                    group,
-                    release.metadata,
-                    {"id": torrent_id},
-                    release.rls_data,
-                    release.track_data,
-                    uploaded=True,
-                )
+                try:
+                    group = await print_torrents(gazelle_site, group_id, highlight_torrent_id=torrent_id)
+                except click.Abort:
+                    # Only the group read raises it, and said so. The upload stands: the rest of the turn goes on.
+                    group_id = None
+                    click.secho(
+                        f"\nThe group could not be read: no conversions are offered for {gazelle_site.site_string}.",
+                        fg="yellow",
+                    )
+                    _conversions_lost(run, gazelle_site, release)
+                else:
+                    # Read from the group just printed: no request of its own.
+                    held = _held_conversions(
+                        group,
+                        metadata,
+                        {"id": torrent_id},
+                        release.rls_data,
+                        release.track_data,
+                        same_edition=True,
+                    )
 
             if run.spectrals_after:
                 # Once, on the first torrent up, whether or not the run goes on to another tracker.
@@ -247,7 +352,7 @@ async def upload_to_tracker(
                     release.path,
                     gazelle_site,
                     group_id,
-                    release.metadata,
+                    metadata,
                     cover_url,
                     release.track_data,
                     release.hybrid,
@@ -263,6 +368,7 @@ async def upload_to_tracker(
                     url,
                     uploaded=run.uploaded,
                     max_path_length=release.max_path_length,
+                    torrent_notes=release.torrent_notes,
                 )
                 if len(run.uploaded) - before < len(selected_tasks):
                     run.failed_trackers.append(gazelle_site.site_string)

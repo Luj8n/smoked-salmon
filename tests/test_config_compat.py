@@ -18,6 +18,7 @@ from aiolimiter import AsyncLimiter
 from helpers.config_compat import _base, _load
 
 import salmon.release_notification
+import salmon.trackers.credentials
 import salmon.trackers.ops
 import salmon.trackers.red
 from salmon.config import compat
@@ -68,7 +69,14 @@ def _version(monkeypatch: pytest.MonkeyPatch, version: str | None) -> None:
     monkeypatch.setattr(salmon.release_notification, "get_version", lambda: version)
 
 
+@pytest.fixture
+def before_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise the warning period independently of the installed release."""
+    _version(monkeypatch, "0.24.0")
+
+
 @pytest.mark.parametrize(("old", "new", "value"), MOVES, ids=MOVE_IDS)
+@pytest.mark.usefixtures("before_refusal")
 def test_an_old_name_sets_the_new_key_and_warns(tmp_path: Path, capsys, old: str, new: str, value: Any) -> None:
     cfg, warnings = _load(tmp_path, _put(_base(tmp_path), old, value), capsys)
     assert _read(cfg, new) == value
@@ -79,6 +87,7 @@ def test_an_old_name_sets_the_new_key_and_warns(tmp_path: Path, capsys, old: str
     ]
 
 
+@pytest.mark.usefixtures("before_refusal")
 def test_the_warning_reads_as_the_brief_gives_it(tmp_path: Path, capsys) -> None:
     _, warnings = _load(tmp_path, _put(_base(tmp_path), "upload.debug_tracker_connection", True), capsys)
     assert warnings == [
@@ -114,6 +123,7 @@ def test_an_old_name_still_works_before_0_25_0(
     assert cfg.tracker.debug_connection is True
 
 
+@pytest.mark.usefixtures("before_refusal")
 def test_an_old_table_emptied_by_its_moves_is_no_unknown_key(tmp_path: Path, capsys) -> None:
     raw = _base(tmp_path)
     raw["upload"] = {"web_interface": {"host": "127.0.0.2", "port": 55111, "static_root_url": "/static"}}
@@ -182,6 +192,7 @@ def test_a_placeholder_session_with_an_api_key_keeps_that_tracker_without_a_cook
     ]
     monkeypatch.setattr(salmon.trackers.red, "cfg", cfg)
     monkeypatch.setattr(salmon.trackers.ops, "cfg", cfg)
+    monkeypatch.setattr(salmon.trackers.credentials, "cfg", cfg)
     api = salmon.trackers.red.RedApi() if code == "red" else salmon.trackers.ops.OpsApi()
     assert api.api_key == "a-real-key"
     assert api.has_session_cookie is False
@@ -244,6 +255,7 @@ def test_a_kept_tracker_without_a_cookie_skips_cookie_only_requests(
     raw["tracker"]["red"] = {"session": "get-from-site-cookie", "api_key": "a-real-key"}
     cfg, _ = _load(tmp_path, raw, capsys)
     monkeypatch.setattr(salmon.trackers.red, "cfg", cfg)
+    monkeypatch.setattr(salmon.trackers.credentials, "cfg", cfg)
 
     async def new_group(*args, **kwargs) -> str:
         return "n"
@@ -275,6 +287,7 @@ def test_every_tracker_a_placeholder_is_no_tracker(tmp_path: Path, capsys) -> No
         _load(tmp_path, raw, capsys)
 
 
+@pytest.mark.usefixtures("before_refusal")
 def test_the_old_default_tracker_is_a_list_of_one_with_a_warning(tmp_path: Path, capsys) -> None:
     raw = _base(tmp_path)
     raw["tracker"]["default_tracker"] = "RED"
@@ -301,6 +314,7 @@ def test_the_old_default_tracker_is_refused_from_0_25_0(tmp_path: Path, capsys, 
         _load(tmp_path, raw, capsys)
 
 
+@pytest.mark.usefixtures("before_refusal")
 def test_an_old_default_tracker_left_out_is_dropped_with_a_warning(tmp_path: Path, capsys) -> None:
     raw = _base(tmp_path)
     raw["tracker"]["ops"] = {"session": "get-from-site-cookie"}
@@ -325,6 +339,7 @@ def test_a_default_tracker_left_out_leaves_the_others(tmp_path: Path, capsys) ->
     )
 
 
+@pytest.mark.usefixtures("before_refusal")
 def test_a_default_tracker_kept_stays(tmp_path: Path, capsys) -> None:
     raw = _base(tmp_path)
     raw["tracker"]["ops"] = {"session": "get-from-site-cookie"}
@@ -401,6 +416,7 @@ def test_a_real_value_is_kept(tmp_path: Path, capsys) -> None:
     assert warnings == []
 
 
+@pytest.mark.usefixtures("before_refusal")
 def test_the_collected_warnings_hold_the_unknown_keys_too(tmp_path: Path, capsys) -> None:
     raw = _put(_put(_base(tmp_path), "upload.qwertyuiop", True), "upload.debug_tracker_connection", True)
     _, warnings = _load(tmp_path, raw, capsys)
@@ -409,6 +425,7 @@ def test_the_collected_warnings_hold_the_unknown_keys_too(tmp_path: Path, capsys
     assert any(line.startswith("Unknown config key upload.qwertyuiop") for line in compat.config_warnings)
 
 
+@pytest.mark.usefixtures("before_refusal")
 def test_a_warning_is_printed_once_per_config_path(tmp_path: Path, capsys) -> None:
     raw = _put(_base(tmp_path), "upload.debug_tracker_connection", True)
     _, first = _load(tmp_path, raw, capsys)

@@ -8,8 +8,9 @@ import pytest
 from bs4 import BeautifulSoup
 
 from salmon import cfg
-from salmon.search import bandcamp, beatport, discogs, qobuz
+from salmon.search import bandcamp, beatport, discogs, musicbrainz, qobuz
 from salmon.search.base import SearchMixin
+from salmon.sources import MusicBrainzBase
 
 
 def _answer(doc):
@@ -75,6 +76,70 @@ def test_discogs_result_with_a_label_but_no_catalogue_number_shows_no_none(monke
     shown = _shown(anyio.run(discogs.Searcher().search_releases, "test album", 5))
 
     assert shown == "Test Artist - Test Album {CD} 2020 CD Test Label"
+
+
+def _musicbrainz_search(label_info: dict[str, Any], format: str | None = "CD") -> dict[str, Any]:
+    return {
+        "releases": [
+            {
+                "id": "00000000-0000-0000-0000-000000000001",
+                "title": "Test Album",
+                "track-count": 3,
+                "artist-credit": [{"name": "Test Artist", "artist": {"name": "Test Artist"}}],
+                "label-info": [label_info],
+                "media": [{"format": format, "track-count": 3}],
+            }
+        ]
+    }
+
+
+def _musicbrainz_shown(monkeypatch, catno: str | None, label: str | None = "Test Label") -> str:
+    label_info = {"catalog-number": catno, "label": None if label is None else {"name": label}}
+    monkeypatch.setattr(MusicBrainzBase, "get_json", _answer(_musicbrainz_search(label_info)))
+
+    return _shown(anyio.run(musicbrainz.Searcher().search_releases, "test album", 5))
+
+
+def test_musicbrainz_result_with_a_null_format_shows_no_format(monkeypatch) -> None:
+    label_info = {"catalog-number": "TEST 001", "label": {"name": "Test Label"}}
+    monkeypatch.setattr(MusicBrainzBase, "get_json", _answer(_musicbrainz_search(label_info, format=None)))
+
+    shown = _shown(anyio.run(musicbrainz.Searcher().search_releases, "test album", 5))
+
+    assert shown == "Test Artist - Test Album {Tracks: 3} Test Label TEST 001"
+
+
+def test_musicbrainz_result_with_no_catalogue_number_shows_its_label(monkeypatch) -> None:
+    shown = _musicbrainz_shown(monkeypatch, None)
+
+    assert shown == "Test Artist - Test Album {Tracks: 3} {CD} Test Label"
+
+
+def test_musicbrainz_result_with_a_catalogue_number_but_no_label_shows_no_edition(monkeypatch) -> None:
+    # As the XML, where the result had no label: no label, and no catalogue number shown without one.
+    shown = _musicbrainz_shown(monkeypatch, "X1", label=None)
+
+    assert shown == "Test Artist - Test Album {Tracks: 3} {CD}"
+
+
+def test_musicbrainz_result_shows_its_catalogue_number(monkeypatch) -> None:
+    shown = _musicbrainz_shown(monkeypatch, "TEST 001")
+
+    assert shown == "Test Artist - Test Album {Tracks: 3} {CD} Test Label TEST 001"
+
+
+@pytest.mark.parametrize("catno", ["[none]", "None", "(N/A)", " n/a "])
+def test_musicbrainz_result_with_a_placeholder_catalogue_number_shows_no_none(monkeypatch, catno) -> None:
+    shown = _musicbrainz_shown(monkeypatch, catno)
+
+    assert shown == "Test Artist - Test Album {Tracks: 3} {CD} Test Label"
+
+
+@pytest.mark.parametrize("catno", ["None Audio 1", "NON 5"])
+def test_musicbrainz_result_keeps_a_catalogue_number_that_only_contains_none(monkeypatch, catno) -> None:
+    shown = _musicbrainz_shown(monkeypatch, catno)
+
+    assert shown == f"Test Artist - Test Album {{Tracks: 3}} {{CD}} Test Label {catno}"
 
 
 def test_qobuz_result_without_a_year_shows_no_none(monkeypatch) -> None:

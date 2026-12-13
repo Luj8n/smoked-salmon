@@ -1,9 +1,12 @@
 import asyncio
+import contextlib
 import html
 import os
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 from urllib import parse
 
@@ -31,10 +34,16 @@ from salmon.sources.tidal import credentials_configured as tidal_credentials_con
 from salmon.tagger.audio_info import gather_audio_info, recompress_path
 from salmon.tagger.combine import combine_metadatas
 from salmon.tagger.metadata import clean_metadata, remove_various_artists
-from salmon.tagger.retagger import append_guests_to_track_titles, create_artist_str
+from salmon.tagger.retagger import append_guests_to_track_titles, create_artist_str, create_remixer_list
 from salmon.tagger.sources import METASOURCES, run_metadata
-from salmon.tagger.sources.base import generate_artists
+from salmon.tagger.sources.base import artists_from_tracks
 from salmon.trackers.connection import check_trackers
+from salmon.uploader.description import (
+    TracklistLine,
+    album_credit_names,
+    listed_titles,
+    tracklist_description,
+)
 from salmon.uploader.seedbox import config_args, seedbox_secrets
 from salmon.uploader.spectrals import (
     check_spectrals,
@@ -43,12 +52,6 @@ from salmon.uploader.spectrals import (
     post_upload_spectral_check,
 )
 from salmon.uploader.torrent_client import TorrentClientGenerator
-from salmon.uploader.upload import (
-    TracklistLine,
-    album_credit_names,
-    listed_bare,
-    tracklist_description,
-)
 
 _RCLONE_CHECK_SECONDS = 10
 
@@ -126,11 +129,12 @@ def descgen_refusals(urls: Sequence[str], folders: bool = True) -> list[str]:
 async def build_description(urls: Sequence[str]) -> str:
     """What ``salmon descgen`` makes, and so does the web interface: the BBCode description of the releases at these
     URLs, their metadata combined. Fetches each URL once; the URLs are ones ``descgen_refusals`` accepts."""
-    tasks = [run_metadata(url, return_source_name=True) for url in urls]
+    # Kept for the merge, so it weighs the stores' credits as salmon up's does.
+    tasks = [run_metadata(url, return_source_name=True, for_merge=True) for url in urls]
     metadatas = await asyncio.gather(*tasks)
     metadata = clean_metadata(combine_metadatas(*((s, m) for m, s in metadatas)))
     # As salmon up does: the album's artists from the tracks' cleaned credits.
-    metadata["artists"], metadata["tracks"] = generate_artists(metadata["tracks"])
+    metadata["artists"], metadata["tracks"] = artists_from_tracks(metadata["tracks"])
     remove_various_artists(metadata)
 
     multi_disc = len(metadata["tracks"]) > 1
@@ -138,20 +142,35 @@ async def build_description(urls: Sequence[str]) -> str:
     if cfg.upload.formatting.guests_in_track_title:
         for _dnum, _tnum, track in numbered:
             track["title"] = append_guests_to_track_titles(track)
-    bare = listed_bare(
-        [(track["artists"], track["title"]) for _dnum, _tnum, track in numbered],
+    # A remixer the store doesn't credit was read from a title (by the merge, or Tidal's parser): the tracklist reads
+    # the title itself, as REMIXER holds only the credited ones (create_remixer_list).
+    tracks = [
+        (
+            [
+                *((name, role) for name, role in track["artists"] if role != "remixer"),
+                *((name, "remixer") for name in create_remixer_list(track)),
+            ],
+            track["title"],
+        )
+        for _dnum, _tnum, track in numbered
+    ]
+    titles, remixers = listed_titles(
+        tracks,
         album_credit_names(metadata),
         metadata.get("rls_type"),
     )
     lines: list[TracklistLine] = []
-    for (dnum, tnum, track), is_bare in zip(numbered, bare, strict=True):
+    for (dnum, tnum, track), bare in zip(numbered, titles, strict=True):
         number = padded_number(str(tnum))
         if multi_disc:
             number = f"{padded_number(str(dnum))}-{number}"
-        artist = None if is_bare else create_artist_str(track["artists"])
+        if bare is None:
+            title, artist = track["title"], create_artist_str(track["artists"])
+        else:
+            title, artist = bare, None
         # Most stores give no length, and a store's 0 is no length either.
-        lines.append(TracklistLine(number, track["title"], artist, track.get("duration") or None))
-    return tracklist_description(lines, metadata["comment"], metadata["urls"])
+        lines.append(TracklistLine(number, title, artist, track.get("duration") or None))
+    return tracklist_description(lines, metadata["comment"], metadata["urls"], remixers)
 
 
 @commandgroup.command()
@@ -280,17 +299,62 @@ async def checkspecs(tracker: str | None, torrent_id: str | None, path: str) -> 
     await post_upload_spectral_check(gazelle_site, path, torrent_id_int, None, track_data, source, source_url)
 
 
-def _backup_config(config_path: str) -> None:
-    """Backup existing config file with incremental suffix.
+def _backup_config(config_path: Path) -> Path:
+    """Copy the config to the first free `<name>.bak.N` beside it, with its permissions, and return that path.
 
-    Args:
-        config_path: Path to the config file to backup.
+    The config stays where it is. A backup name is created exclusively: one taken meanwhile (another reset at the same
+    time) is skipped, never overwritten.
     """
     backup_index = 1
-    while os.path.exists(f"{config_path}.bak.{backup_index}"):
-        backup_index += 1
-    shutil.move(config_path, f"{config_path}.bak.{backup_index}")
-    click.secho(f"Existing config file renamed to config.py.bak.{backup_index}", fg="yellow")
+    while True:
+        backup = config_path.with_name(f"{config_path.name}.bak.{backup_index}")
+        try:
+            # 0o600 until the config's own mode is copied: it holds API keys and cookies.
+            dst = open(backup, "xb", opener=lambda path, flags: os.open(path, flags, 0o600))  # noqa: SIM115
+        except FileExistsError:
+            backup_index += 1
+            continue
+        try:
+            with dst, config_path.open("rb") as src:
+                shutil.copyfileobj(src, dst)
+            shutil.copymode(config_path, backup)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                backup.unlink(missing_ok=True)
+            raise
+        return backup
+
+
+def _reset_config(config_path: Path) -> Path:
+    """Replace the config with the short template, keeping a copy of the old one. Returns the template's path.
+
+    The template is copied beside the config under a name of its own (readable by its owner only: it is about to hold
+    API keys) and the old config is copied to its backup; only then does the template take the config's place, in one
+    step (os.replace). The config is never missing: a reset that fails or is stopped before the swap leaves it as it
+    was and removes the files it wrote; one stopped after the swap keeps the backup.
+    """
+    template = get_default_config_path()
+    handle, name = tempfile.mkstemp(dir=config_path.parent, prefix=f"{config_path.name}.", suffix=".new")
+    os.close(handle)
+    staged = Path(name)
+    backup = None
+    try:
+        shutil.copyfile(template, staged)  # keeps mkstemp's 0o600, not the template's mode
+        if config_path.exists():
+            backup = _backup_config(config_path)
+        os.replace(staged, config_path)
+    except BaseException:
+        # Read from the disk, not from how far the code got: os.replace consumes the staged file, so a staged file
+        # still there means the old config is still in place and its backup is a spare copy.
+        if staged.exists():
+            for leftover in (backup, staged):
+                if leftover:
+                    with contextlib.suppress(OSError):
+                        leftover.unlink(missing_ok=True)
+        raise
+    if backup:
+        click.secho(f"The old config is saved as {backup}", fg="yellow")
+    return template
 
 
 @commandgroup.command()
@@ -331,17 +395,12 @@ async def checkconf(tracker: str | None, metadata: bool, seedbox: bool, reset: b
     if reset:
         click.secho("Resetting new config.toml file", fg="cyan", bold=True)
 
-        config_path = find_config_path()
-        config_template = get_default_config_path()
+        try:
+            config_template = _reset_config(find_config_path())
+        except OSError as e:
+            click.secho(f"Error: {e}", fg="red")
+            raise click.exceptions.Exit(1) from e
 
-        if os.path.exists(config_path):
-            _backup_config(str(config_path))
-
-        if not os.path.exists(config_template):
-            click.secho("Error: config.default.toml template not found.", fg="red")
-            return
-
-        shutil.copy(config_template, config_path)
         click.secho(
             "A new config.toml file has been created from the template. Please update it with your custom settings.",
             fg="green",

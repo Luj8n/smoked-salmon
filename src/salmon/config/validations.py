@@ -21,6 +21,11 @@ def _lexical(path: str) -> str:
     return os.path.abspath(os.path.expanduser(path))
 
 
+def _expand_folder(path: str) -> str:
+    """Expand a leading ~ to the user's home; other paths are left as written."""
+    return os.path.expanduser(path)
+
+
 def _holds(folder: str, path: str) -> bool:
     """Whether path is folder or inside it, resolved or as given (commonpath: /music-old is not in /music)."""
     # As given too: an album symlinked into a library is in it, wherever the link points.
@@ -71,6 +76,14 @@ class Directory(BaseStruct):
     library_dirs: list[str] = msgspec.field(default_factory=list)
 
     def __post_init__(self):
+        # Expand once at load so existence and library_dirs checks, and later use, see the real path.
+        self.dottorrents_dir = _expand_folder(self.dottorrents_dir)
+        self.download_directory = _expand_folder(self.download_directory)
+        if self.tmp_dir:
+            self.tmp_dir = _expand_folder(self.tmp_dir)
+        if self.cross_upload_dottorrents_dir:
+            self.cross_upload_dottorrents_dir = _expand_folder(self.cross_upload_dottorrents_dir)
+        self.library_dirs = [_expand_folder(entry) for entry in self.library_dirs]
         if not os.path.isdir(self.dottorrents_dir):
             raise ValueError("dottorrents_dir is not a valid directory")
         if self.cross_upload_dottorrents_dir and not os.path.isdir(self.cross_upload_dottorrents_dir):
@@ -255,6 +268,12 @@ class GazelleTrackerSettings(BaseStruct):
     # Where salmon cross-upload writes this tracker's .torrent files. Unset: see Cfg.cross_upload_dottorrents_dir.
     cross_upload_dottorrents_dir: str | None = None
 
+    def __post_init__(self):
+        if self.dottorrents_dir:
+            self.dottorrents_dir = _expand_folder(self.dottorrents_dir)
+        if self.cross_upload_dottorrents_dir:
+            self.cross_upload_dottorrents_dir = _expand_folder(self.cross_upload_dottorrents_dir)
+
 
 class Tracker(BaseStruct):
     red: GazelleTrackerSettings | None = None
@@ -374,6 +393,7 @@ class UploadFormatting(BaseStruct):
     add_edition_title_to_album_tag: bool = True
     review_as_comment_tag: bool = True
     fullwidth_replacements: bool = False
+    colon_as_dash: bool = True
     empty_track_comment_tag: bool = True
 
 
@@ -542,6 +562,7 @@ class ProxyServicesCfg(BaseStruct):
     beatport: str | None = None
     discogs: str | None = None
     apple_music: str | None = None
+    musicbrainz: str | None = None
     # Image hosts
     catbox: str | None = None
     imgbb: str | None = None

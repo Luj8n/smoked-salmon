@@ -7,9 +7,9 @@ files_from = "deezer"
 
 [sources]
 deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
-musicbrainz = "ws/2 release XML with salmon's includes, trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
 discogs = "the public API's release (no token), trimmed to what the parser reads"
-qobuz = "the API's album, credit fields only, in the API's shape, trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
 tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
 
 [right]
@@ -35,6 +35,7 @@ tracks = 11
 [today.merge]
 release = ["Ella Fitzgerald (main)", "Louis Armstrong (main)"]
 tracks = 11
+credits = ["1.1: Ella Fitzgerald (main), Louis Armstrong (main)", "1.2: Ella Fitzgerald (main), Louis Armstrong (main)", "1.3: Ella Fitzgerald (main), Louis Armstrong (main)", "1.4: Ella Fitzgerald (main), Louis Armstrong (main)", "1.5: Ella Fitzgerald (main), Louis Armstrong (main)", "1.6: Ella Fitzgerald (main), Louis Armstrong (main)", "1.7: Ella Fitzgerald (main), Louis Armstrong (main)", "1.8: Ella Fitzgerald (main), Louis Armstrong (main)", "1.9: Ella Fitzgerald (main), Louis Armstrong (main)", "1.10: Ella Fitzgerald (main), Louis Armstrong (main)", "1.11: Ella Fitzgerald (main), Louis Armstrong (main)"]
 
 # The files' tags.
 # Constructed from Deezer data, not copied from anyone's files: the case's own
@@ -151,8 +152,135 @@ album = ["Ella and Louis"]
 albumartist = ["Ella Fitzgerald"]
 date = ["2011-07-14"]
 
-# What each store sent, trimmed to what salmon's parser reads.
-# qobuz: album artist list restored from the same release API on 2026-11-15.
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the case's MusicBrainz recording, not copied from anyone's
+# files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["Can't We Be Friends?"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Isn't This a Lovely Day"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Moonlight in Vermont"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["They Can't Take That Away From Me"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Under a Blanket of Blue"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["Tenderly"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["A Foggy Day"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Stars Fell on Alabama"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Cheek to Cheek"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["The Nearness of You"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+[[picard_track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["April in Paris"]
+artist = ["Ella Fitzgerald & Louis Armstrong"]
+artists = ["Ella Fitzgerald", "Louis Armstrong"]
+album = ["Ella and Louis"]
+albumartist = ["Ella Fitzgerald & Louis Armstrong"]
+date = ["2005"]
+
+# What each store sent, trimmed as [sources] says.
 [stores]
 deezer = '''
 {
@@ -383,10 +511,7 @@ deezer = '''
  ]
 }
 '''
-musicbrainz = '''
-<?xml version='1.0' encoding='utf-8'?>
-<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><release id="54f13825-801d-4b1f-a06f-e3ffa3b79065"><title>Ella and Louis</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><release-group><title>Ella and Louis</title><first-release-date>1956</first-release-date><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit></release-group><date>2005</date><release-event-list><release-event><date>2005</date></release-event></release-event-list><cover-art-archive><front>true</front></cover-art-archive><label-info-list><label-info><catalog-number>MGV 4003</catalog-number><label><name>Verve Music Group</name></label></label-info></label-info-list><medium-list><medium><position>1</position><track-list><track><position>1</position><number>1</number><title>Can't We Be Friends?</title><recording><title>Can’t We Be Friends?</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>2</position><number>2</number><title>Isn't This a Lovely Day</title><recording><title>Isn’t This a Lovely Day</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>3</position><number>3</number><recording><title>Moonlight in Vermont</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>4</position><number>4</number><title>They Can't Take That Away From Me</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><recording><title>They Can’t Take That Away From Me</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>5</position><number>5</number><recording><title>Under a Blanket of Blue</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>6</position><number>6</number><recording><title>Tenderly</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>7</position><number>7</number><recording><title>A Foggy Day</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>8</position><number>8</number><recording><title>Stars Fell on Alabama</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>9</position><number>9</number><recording><title>Cheek to Cheek</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>10</position><number>10</number><recording><title>The Nearness of You</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track><track><position>11</position><number>11</number><recording><title>April in Paris</title><artist-credit><name-credit><artist><name>Ella Fitzgerald</name></artist></name-credit><name-credit><artist><name>Louis Armstrong</name></artist></name-credit></artist-credit><first-release-date>1956</first-release-date></recording></track></track-list></medium></medium-list></release></metadata>
-'''
+musicbrainz = "54f13825-801d-4b1f-a06f-e3ffa3b79065"
 discogs = '''
 {
  "id": 13662230,
@@ -501,71 +626,6 @@ qobuz = '''
  "artist": {
   "name": "Ella Fitzgerald"
  },
- "genres_list": [
-  "Vocal Jazz"
- ],
- "image": {
-  "large": "https://example.invalid/cover.jpg"
- },
- "tracks": {
-  "items": [
-   {
-    "title": "Can't We Be Friends?",
-    "track_number": 1,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Paul James, ComposerLyricist - Kay Swift, ComposerLyricist"
-   },
-   {
-    "title": "Isn't This A Lovely Day?",
-    "track_number": 2,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Irving Berlin, ComposerLyricist"
-   },
-   {
-    "title": "Moonlight In Vermont",
-    "track_number": 3,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - John M. Blackburn, ComposerLyricist - Karl Suessdorf, ComposerLyricist"
-   },
-   {
-    "title": "They Can't Take That Away From Me",
-    "track_number": 4,
-    "performers": "Ella Fitzgerald, MainArtist - Louis Armstrong, MainArtist - Norman Granz, Producer - RAY BROWN, BassVocalist - George Gershwin, Composer - Ira Gershwin, Lyricist"
-   },
-   {
-    "title": "Under A Blanket Of Blue",
-    "track_number": 5,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Al Neiburg, Lyricist - Marty Symes, Lyricist - Jerry Livingston, Composer"
-   },
-   {
-    "title": "Tenderly",
-    "track_number": 6,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Jack Lawrence, ComposerLyricist - WALTER GROSS, ComposerLyricist"
-   },
-   {
-    "title": "A Foggy Day",
-    "track_number": 7,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Ira Gershwin, Lyricist - George Gershwin, Composer"
-   },
-   {
-    "title": "Stars Fell On Alabama",
-    "track_number": 8,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Buddy Bregman, RecordingArranger, Conductor - Mitchell Parish, ComposerLyricist - Frank S. Perkins, ComposerLyricist"
-   },
-   {
-    "title": "Cheek To Cheek",
-    "track_number": 9,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Irving Berlin, ComposerLyricist - Hugo Cipolatti, Adapter"
-   },
-   {
-    "title": "The Nearness Of You",
-    "track_number": 10,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - HOAGY CARMICHAEL, ComposerLyricist - Ned Washington, ComposerLyricist"
-   },
-   {
-    "title": "April In Paris",
-    "track_number": 11,
-    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Yip Harburg, Composer - Vernon Duke, Lyricist"
-   }
-  ]
- },
  "artists": [
   {
    "name": "Ella Fitzgerald",
@@ -579,6 +639,105 @@ qobuz = '''
     "main-artist"
    ]
   }
- ]
+ ],
+ "genres_list": [
+  "Jazz",
+  "Jazz→Jazz vocal"
+ ],
+ "image": {
+  "large": "https://example.invalid/cover.jpg"
+ },
+ "tracks": {
+  "items": [
+   {
+    "title": "Can't We Be Friends?",
+    "track_number": 1,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Paul James, ComposerLyricist - Kay Swift, ComposerLyricist"
+   },
+   {
+    "title": "Isn't This A Lovely Day?",
+    "track_number": 2,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Irving Berlin, ComposerLyricist"
+   },
+   {
+    "title": "Moonlight In Vermont",
+    "track_number": 3,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - John M. Blackburn, ComposerLyricist - Karl Suessdorf, ComposerLyricist"
+   },
+   {
+    "title": "They Can't Take That Away From Me",
+    "track_number": 4,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist - Louis Armstrong, MainArtist - Norman Granz, Producer - RAY BROWN, BassVocalist - George Gershwin, Composer - Ira Gershwin, Lyricist"
+   },
+   {
+    "title": "Under A Blanket Of Blue",
+    "track_number": 5,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Al Neiburg, Lyricist - Marty Symes, Lyricist - Jerry Livingston, Composer"
+   },
+   {
+    "title": "Tenderly",
+    "track_number": 6,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Jack Lawrence, ComposerLyricist - WALTER GROSS, ComposerLyricist"
+   },
+   {
+    "title": "A Foggy Day",
+    "track_number": 7,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Ira Gershwin, Lyricist - George Gershwin, Composer"
+   },
+   {
+    "title": "Stars Fell On Alabama",
+    "track_number": 8,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Buddy Bregman, RecordingArranger, Conductor - Mitchell Parish, ComposerLyricist - Frank S. Perkins, ComposerLyricist"
+   },
+   {
+    "title": "Cheek To Cheek",
+    "track_number": 9,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Irving Berlin, ComposerLyricist - Hugo Cipolatti, Adapter"
+   },
+   {
+    "title": "The Nearness Of You",
+    "track_number": 10,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - HOAGY CARMICHAEL, ComposerLyricist - Ned Washington, ComposerLyricist"
+   },
+   {
+    "title": "April In Paris",
+    "track_number": 11,
+    "performer": {
+     "name": "Ella Fitzgerald"
+    },
+    "performers": "Ella Fitzgerald, MainArtist, Vocalist - Louis Armstrong, MainArtist, Vocalist - Norman Granz, Producer - Val Valentin, RecordingEngineer - Yip Harburg, Composer - Vernon Duke, Lyricist"
+   }
+  ]
+ }
 }
 '''

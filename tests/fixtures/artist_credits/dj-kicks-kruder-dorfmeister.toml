@@ -1,15 +1,15 @@
 album = "Kruder & Dorfmeister, DJ-Kicks"
 why = "A DJ mix: the DJs' name is the release's artist on every store and each track is by someone else."
 edition = "Studio !K7, 17 tracks, as sold digitally (Deezer 1127108 = MusicBrainz aa2eae9d by barcode); Discogs 2951 is master 252625's main release; Qobuz has the same UPC"
-known_wrong = ["Deezer, MusicBrainz and Discogs parses and the merge: each track's artist a main of the release", "Qobuz parse: each track's artist a guest of the DJs", "merge: the DJs written in ARTIST on every track they didn't make, with ALBUMARTIST 'Various'", "merge: 'full length' read as a remixer from the words of a remix's name"]
+known_wrong = ["Deezer, MusicBrainz and Discogs parses and the merge: each track's artist a main of the release", "Qobuz parse: each track's artist a guest of the DJs", "merge: the DJs written in ARTIST on every track they didn't make, with ALBUMARTIST 'Various'", "merge: 'Full Length' read as a remixer from the words of a remix's name", "Qobuz parse: 'Herbaliser' and 'Herbalizer' both guests on 1.1, 'KARMA' and 'Kama' on 1.15: its performers line spells the track's artist differently from its performer field; the merge reads them as one only where Discogs credits one as the other"]
 files_from = "deezer"
 output = true
 
 [sources]
 deezer = "the public API's album, with `tracklist` the album page's SONGS (as salmon's fetch_data joins them), trimmed to what the parser reads"
-musicbrainz = "ws/2 release XML with salmon's includes, trimmed to what the parser reads"
+musicbrainz = "ws/2 release XML with salmon's includes, in tests/fixtures/stores/musicbrainz/release/, trimmed to what the parser reads"
 discogs = "the public API's release (no token), trimmed to what the parser reads"
-qobuz = "the API's album, credit fields only, in the API's shape, trimmed to what the parser reads"
+qobuz = "the API's album in the API's shape: what the parser reads, plus the credits Qobuz sends (the album's artists[], each track's performer and performers line, composer on a classical release) and genres_list as sent"
 tags = "constructed from the store data named in the comment above [[track]], never from anyone's files"
 
 [right]
@@ -29,20 +29,30 @@ release = ["The Herbaliser (main)", "Small World (main)", "Tango (main)", "The L
 tracks = 17
 
 [today.qobuz]
-release = ["Kruder & Dorfmeister (main)", "Herbaliser (guest)", "Small World (guest)", "Tango (guest)", "The Lab Rats (guest)", "Statik Sound System (guest)", "JMJ (guest)", "Aquasky (guest)", "James Bong (guest)", "Hardfloor (guest)", "Thievery Corporation (guest)", "Beanfield (guest)", "Sapien (guest)", "Shantel (guest)", "KARMA (guest)", "Showroom Recordings (guest)"]
+release = ["Kruder & Dorfmeister (main)", "Herbaliser (guest)", "Herbalizer (guest)", "Small World (guest)", "Tango (guest)", "The Lab Rats (guest)", "Statik Sound System (guest)", "JMJ (guest)", "JMJ & Flytronix (guest)", "Aquasky (guest)", "James Bong (guest)", "Hardfloor (guest)", "Thievery Corporation (guest)", "Beanfield (guest)", "Sapien (guest)", "Shantel (guest)", "KARMA (guest)", "Kama (guest)", "Showroom Recordings (guest)"]
 tracks = 17
 
 [today.merge]
-release = ["Kruder & Dorfmeister (main)", "The Herbaliser (main)", "Small World (main)", "Tango (main)", "The Lab Rats (main)", "Statik Sound System (main)", "JMJ (main)", "Flytronix (main)", "Aquasky (main)", "James Bong (main)", "Big Brothers Dubbing You Full On - Dub Tractor (remixer)", "Full Length (remixer)", "Hardfloor (main)", "Thievery Corporation (main)", "Beanfield (main)", "Sapien (main)", "Shantel (main)", "Karma (main)", "Showroom Recordings (main)"]
+release = ["Herbaliser (main)", "Kruder & Dorfmeister (main)", "Small World (main)", "Tango (main)", "The Lab Rats (main)", "Statik Sound System (main)", "JMJ & Flytronix (main)", "Aquasky (main)", "James Bong (main)", "Big Brothers Dubbing You Full On - Dub Tractor (remixer)", "Full Length (remixer)", "Hardfloor (main)", "Thievery Corporation (main)", "Beanfield (main)", "Sapien (main)", "Shantel (main)", "Karma (main)", "Showroom Recordings (main)"]
 tracks = 17
+credits = ["1.1: Herbaliser (main), Kruder & Dorfmeister (main)", "1.2: Small World (main), Kruder & Dorfmeister (main)", "1.3: Tango (main), Kruder & Dorfmeister (main)", "1.4: The Lab Rats (main), Kruder & Dorfmeister (main)", "1.5: Statik Sound System (main), Kruder & Dorfmeister (main)", "1.6: JMJ & Flytronix (main), Kruder & Dorfmeister (main)", "1.7: Aquasky (main), Kruder & Dorfmeister (main)", "1.8: James Bong (main), Big Brothers Dubbing You Full On - Dub Tractor (remixer), Kruder & Dorfmeister (main), Full Length (remixer)", "1.9: Hardfloor (main), Kruder & Dorfmeister (main)", "1.10: Thievery Corporation (main), Kruder & Dorfmeister (main)", "1.11: Kruder & Dorfmeister (main)", "1.12: Beanfield (main), Kruder & Dorfmeister (main)", "1.13: Sapien (main), Kruder & Dorfmeister (main)", "1.14: Shantel (main), Kruder & Dorfmeister (main)", "1.15: Karma (main), Kruder & Dorfmeister (main)", "1.16: Showroom Recordings (main), Kruder & Dorfmeister (main)", "1.17: Kruder & Dorfmeister (main)"]
 
 [today.output]
 albumartist = "Various"
-tracks = ["Kruder & Dorfmeister, The Herbaliser | A Mother (Mixed)", "Small World, Kruder & Dorfmeister | Livin' Free (Soundtrack Mix) (Mixed)", "Tango, Kruder & Dorfmeister | Spellbound (Mixed)", "The Lab Rats, Kruder & Dorfmeister | Give My Soul (Mixed)", "Statik Sound System, Kruder & Dorfmeister | Revolutionary Pilot (Mixed)", "JMJ, Flytronix, Kruder & Dorfmeister | In Too Deep (Mixed)", "Aquasky, Kruder & Dorfmeister | Kauna (Mixed)", "James Bong, Kruder & Dorfmeister | Mr. Kiss Kiss Bong Bong (Big Brothers Dubbing You Full On - Dub Tractor Remix) (Mixed)", "Hardfloor, Kruder & Dorfmeister | Dubdope (Mixed)", "Thievery Corporation, Kruder & Dorfmeister | Shaolin Satellite (Mixed)", "Kruder & Dorfmeister | High Noon (Mixed)", "Beanfield, Kruder & Dorfmeister | Keep On Believing (Mixed)", "Sapien, Kruder & Dorfmeister | Que Dolor (Mixed)", "Shantel, Kruder & Dorfmeister | Bass And Several Cars (Mixed)", "Karma, Kruder & Dorfmeister | Look Up Dere (Mixed)", "Showroom Recordings, Kruder & Dorfmeister | Radio Burning Chrome (Mixed)", "Kruder & Dorfmeister | Black Baby (DJ-Kicks) (Mixed)"]
+tracks = ["Herbaliser, Kruder & Dorfmeister | A Mother (Mixed)", "Small World, Kruder & Dorfmeister | Livin' Free (Soundtrack Mix) (Mixed)", "Tango, Kruder & Dorfmeister | Spellbound (Mixed)", "The Lab Rats, Kruder & Dorfmeister | Give My Soul (Mixed)", "Statik Sound System, Kruder & Dorfmeister | Revolutionary Pilot (Mixed)", "JMJ & Flytronix, Kruder & Dorfmeister | In Too Deep (Mixed)", "Aquasky, Kruder & Dorfmeister | Kauna (Mixed)", "James Bong, Kruder & Dorfmeister | Mr. Kiss Kiss Bong Bong (Big Brothers Dubbing You Full On - Dub Tractor Remix) (Mixed)", "Hardfloor, Kruder & Dorfmeister | Dubdope (Mixed)", "Thievery Corporation, Kruder & Dorfmeister | Shaolin Satellite (Mixed)", "Kruder & Dorfmeister | High Noon (Mixed)", "Beanfield, Kruder & Dorfmeister | Keep On Believing (Mixed)", "Sapien, Kruder & Dorfmeister | Que Dolor (Mixed)", "Shantel, Kruder & Dorfmeister | Bass And Several Cars (Mixed)", "Karma, Kruder & Dorfmeister | Look Up Dere (Mixed)", "Showroom Recordings, Kruder & Dorfmeister | Radio Burning Chrome (Mixed)", "Kruder & Dorfmeister | Black Baby (DJ-Kicks) (Mixed)"]
 
 [today."output-guests-in-title"]
 albumartist = "Various"
-tracks = ["Kruder & Dorfmeister, The Herbaliser | A Mother (Mixed)", "Small World, Kruder & Dorfmeister | Livin' Free (Soundtrack Mix) (Mixed)", "Tango, Kruder & Dorfmeister | Spellbound (Mixed)", "The Lab Rats, Kruder & Dorfmeister | Give My Soul (Mixed)", "Statik Sound System, Kruder & Dorfmeister | Revolutionary Pilot (Mixed)", "JMJ, Flytronix, Kruder & Dorfmeister | In Too Deep (Mixed)", "Aquasky, Kruder & Dorfmeister | Kauna (Mixed)", "James Bong, Kruder & Dorfmeister | Mr. Kiss Kiss Bong Bong (Big Brothers Dubbing You Full On - Dub Tractor Remix) (Mixed)", "Hardfloor, Kruder & Dorfmeister | Dubdope (Mixed)", "Thievery Corporation, Kruder & Dorfmeister | Shaolin Satellite (Mixed)", "Kruder & Dorfmeister | High Noon (Mixed)", "Beanfield, Kruder & Dorfmeister | Keep On Believing (Mixed)", "Sapien, Kruder & Dorfmeister | Que Dolor (Mixed)", "Shantel, Kruder & Dorfmeister | Bass And Several Cars (Mixed)", "Karma, Kruder & Dorfmeister | Look Up Dere (Mixed)", "Showroom Recordings, Kruder & Dorfmeister | Radio Burning Chrome (Mixed)", "Kruder & Dorfmeister | Black Baby (DJ-Kicks) (Mixed)"]
+tracks = ["Herbaliser, Kruder & Dorfmeister | A Mother (Mixed)", "Small World, Kruder & Dorfmeister | Livin' Free (Soundtrack Mix) (Mixed)", "Tango, Kruder & Dorfmeister | Spellbound (Mixed)", "The Lab Rats, Kruder & Dorfmeister | Give My Soul (Mixed)", "Statik Sound System, Kruder & Dorfmeister | Revolutionary Pilot (Mixed)", "JMJ & Flytronix, Kruder & Dorfmeister | In Too Deep (Mixed)", "Aquasky, Kruder & Dorfmeister | Kauna (Mixed)", "James Bong, Kruder & Dorfmeister | Mr. Kiss Kiss Bong Bong (Big Brothers Dubbing You Full On - Dub Tractor Remix) (Mixed)", "Hardfloor, Kruder & Dorfmeister | Dubdope (Mixed)", "Thievery Corporation, Kruder & Dorfmeister | Shaolin Satellite (Mixed)", "Kruder & Dorfmeister | High Noon (Mixed)", "Beanfield, Kruder & Dorfmeister | Keep On Believing (Mixed)", "Sapien, Kruder & Dorfmeister | Que Dolor (Mixed)", "Shantel, Kruder & Dorfmeister | Bass And Several Cars (Mixed)", "Karma, Kruder & Dorfmeister | Look Up Dere (Mixed)", "Showroom Recordings, Kruder & Dorfmeister | Radio Burning Chrome (Mixed)", "Kruder & Dorfmeister | Black Baby (DJ-Kicks) (Mixed)"]
+
+[today.merge-picard]
+release = ["The Herbaliser (main)", "Kruder & Dorfmeister (main)", "Small World (main)", "Tango (main)", "Lab Rats (main)", "Statik Sound System (main)", "JMJ & Flytronix (main)", "Aquasky (main)", "James Bong (main)", "Big Brothers Dubbing You Full On - Dub Tractor (remixer)", "Full Length (remixer)", "Hardfloor (main)", "Thievery Corporation (main)", "Beanfield (main)", "Sapien (main)", "Shantel (main)", "Karma (main)", "Showroom Recordings (main)"]
+tracks = 17
+credits = ["1.1: The Herbaliser (main), Kruder & Dorfmeister (main)", "1.2: Small World (main), Kruder & Dorfmeister (main)", "1.3: Tango (main), Kruder & Dorfmeister (main)", "1.4: Lab Rats (main), Kruder & Dorfmeister (main)", "1.5: Statik Sound System (main), Kruder & Dorfmeister (main)", "1.6: JMJ & Flytronix (main), Kruder & Dorfmeister (main)", "1.7: Aquasky (main), Kruder & Dorfmeister (main)", "1.8: James Bong (main), Big Brothers Dubbing You Full On - Dub Tractor (remixer), Kruder & Dorfmeister (main), Full Length (remixer)", "1.9: Hardfloor (main), Kruder & Dorfmeister (main)", "1.10: Thievery Corporation (main), Kruder & Dorfmeister (main)", "1.11: Kruder & Dorfmeister (main)", "1.12: Beanfield (main), Kruder & Dorfmeister (main)", "1.13: Sapien (main), Kruder & Dorfmeister (main)", "1.14: Shantel (main), Kruder & Dorfmeister (main)", "1.15: Karma (main), Kruder & Dorfmeister (main)", "1.16: Showroom Recordings (main), Kruder & Dorfmeister (main)", "1.17: Kruder & Dorfmeister (main)"]
+
+[today.output-picard]
+albumartist = "Various"
+tracks = ["The Herbaliser, Kruder & Dorfmeister | A Mother (Mixed)", "Small World, Kruder & Dorfmeister | Livin' Free (Soundtrack Mix) (Mixed)", "Tango, Kruder & Dorfmeister | Spellbound (Mixed)", "Lab Rats, Kruder & Dorfmeister | Give My Soul (Mixed)", "Statik Sound System, Kruder & Dorfmeister | Revolutionary Pilot (Mixed)", "JMJ & Flytronix, Kruder & Dorfmeister | In Too Deep (Mixed)", "Aquasky, Kruder & Dorfmeister | Kauna (Mixed)", "James Bong, Kruder & Dorfmeister | Mr. Kiss Kiss Bong Bong (Big Brothers Dubbing You Full On - Dub Tractor Remix) (Mixed)", "Hardfloor, Kruder & Dorfmeister | Dubdope (Mixed)", "Thievery Corporation, Kruder & Dorfmeister | Shaolin Satellite (Mixed)", "Kruder & Dorfmeister | High Noon (Mixed)", "Beanfield, Kruder & Dorfmeister | Keep On Believing (Mixed)", "Sapien, Kruder & Dorfmeister | Que Dolor (Mixed)", "Shantel, Kruder & Dorfmeister | Bass And Several Cars (Mixed)", "Karma, Kruder & Dorfmeister | Look Up Dere (Mixed)", "Showroom Recordings, Kruder & Dorfmeister | Radio Burning Chrome (Mixed)", "Kruder & Dorfmeister | Black Baby (DJ-Kicks) (Mixed)"]
 
 
 # The files' tags.
@@ -220,7 +230,184 @@ album = ["DJ-Kicks"]
 albumartist = ["Kruder & Dorfmeister"]
 date = ["1996-08-19"]
 
-# What each store sent, trimmed to what salmon's parser reads.
+# The files' tags as Picard writes them: a CD rip tagged from MusicBrainz.
+# Constructed from the case's MusicBrainz recording, not copied from anyone's
+# files. Shape: Picard 3.0.5's default settings (standardize artist names:
+# variations only; release relationships on, track relationships off; no
+# translation): ARTIST and ALBUMARTIST each one joined credit, ARTISTS each
+# name. Only the tags salmon reads.
+
+[[picard_track]]
+file = "01.flac"
+tracknumber = ["1"]
+discnumber = ["1"]
+title = ["A Mother"]
+artist = ["The Herbaliser"]
+artists = ["The Herbaliser"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "02.flac"
+tracknumber = ["2"]
+discnumber = ["1"]
+title = ["Livin’ Free"]
+artist = ["Small World"]
+artists = ["Small World"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "03.flac"
+tracknumber = ["3"]
+discnumber = ["1"]
+title = ["Spellbound"]
+artist = ["Tango"]
+artists = ["Tango"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "04.flac"
+tracknumber = ["4"]
+discnumber = ["1"]
+title = ["Give My Soul"]
+artist = ["Lab Rats"]
+artists = ["Lab Rats"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "05.flac"
+tracknumber = ["5"]
+discnumber = ["1"]
+title = ["Revolutionary Pilot"]
+artist = ["Statik Sound System"]
+artists = ["Statik Sound System"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "06.flac"
+tracknumber = ["6"]
+discnumber = ["1"]
+title = ["In Too Deep"]
+artist = ["JMJ & Flytronix"]
+artists = ["JMJ", "Flytronix"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "07.flac"
+tracknumber = ["7"]
+discnumber = ["1"]
+title = ["Kauna"]
+artist = ["Aquasky"]
+artists = ["Aquasky"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "08.flac"
+tracknumber = ["8"]
+discnumber = ["1"]
+title = ["Never Say?"]
+artist = ["James Bong"]
+artists = ["James Bong"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "09.flac"
+tracknumber = ["9"]
+discnumber = ["1"]
+title = ["Dubdope"]
+artist = ["Hardfloor"]
+artists = ["Hardfloor"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "10.flac"
+tracknumber = ["10"]
+discnumber = ["1"]
+title = ["Shaolin Satellite"]
+artist = ["Thievery Corporation"]
+artists = ["Thievery Corporation"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "11.flac"
+tracknumber = ["11"]
+discnumber = ["1"]
+title = ["High Noon"]
+artist = ["Kruder & Dorfmeister"]
+artists = ["Kruder & Dorfmeister"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "12.flac"
+tracknumber = ["12"]
+discnumber = ["1"]
+title = ["Keep On Believing"]
+artist = ["Beanfield"]
+artists = ["Beanfield"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "13.flac"
+tracknumber = ["13"]
+discnumber = ["1"]
+title = ["Que dolor"]
+artist = ["Sapien"]
+artists = ["Sapien"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "14.flac"
+tracknumber = ["14"]
+discnumber = ["1"]
+title = ["Bass and Several Cars"]
+artist = ["Shantel"]
+artists = ["Shantel"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "15.flac"
+tracknumber = ["15"]
+discnumber = ["1"]
+title = ["Look Up Dere"]
+artist = ["Karma"]
+artists = ["Karma"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "16.flac"
+tracknumber = ["16"]
+discnumber = ["1"]
+title = ["Radio Burning Chrome"]
+artist = ["Showroom Recordings"]
+artists = ["Showroom Recordings"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+[[picard_track]]
+file = "17.flac"
+tracknumber = ["17"]
+discnumber = ["1"]
+title = ["Black Baby (DJ‐Kicks)"]
+artist = ["Kruder & Dorfmeister"]
+artists = ["Kruder & Dorfmeister"]
+album = ["DJ‐Kicks: Kruder & Dorfmeister"]
+albumartist = ["Kruder & Dorfmeister"]
+
+# What each store sent, trimmed as [sources] says.
 [stores]
 deezer = '''
 {
@@ -551,10 +738,7 @@ deezer = '''
 }
 '''
 
-musicbrainz = '''
-<?xml version='1.0' encoding='utf-8'?>
-<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><release id="aa2eae9d-05be-411c-80c2-60f7a15da57f"><title>DJ‐Kicks: Kruder &amp; Dorfmeister</title><artist-credit><name-credit><artist><name>Kruder &amp; Dorfmeister</name></artist></name-credit></artist-credit><release-group><title>DJ‐Kicks: Kruder &amp; Dorfmeister</title><first-release-date>1996-08-19</first-release-date><artist-credit><name-credit><artist><name>Kruder &amp; Dorfmeister</name></artist></name-credit></artist-credit></release-group><cover-art-archive><front>true</front></cover-art-archive><label-info-list><label-info><label><name>!K7</name></label></label-info></label-info-list><medium-list><medium><position>1</position><track-list><track><position>1</position><number>1</number><title>A Mother</title><recording><title>A Mother (For Your Mind)</title><artist-credit><name-credit><artist><name>The Herbaliser</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>2</position><number>2</number><recording><title>Livin’ Free</title><artist-credit><name-credit><artist><name>Small World</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>3</position><number>3</number><recording><title>Spellbound</title><artist-credit><name-credit><artist><name>Tango</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>4</position><number>4</number><artist-credit><name-credit><artist><name>Lab Rats</name></artist></name-credit></artist-credit><recording><title>Give My Soul</title><artist-credit><name-credit><artist><name>The Lab Rats</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>5</position><number>5</number><recording><title>Revolutionary Pilot</title><artist-credit><name-credit><artist><name>Statik Sound System</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>6</position><number>6</number><recording><title>In Too Deep</title><artist-credit><name-credit><artist><name>JMJ</name></artist></name-credit><name-credit><artist><name>Flytronix</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>7</position><number>7</number><recording><title>Kauna</title><artist-credit><name-credit><artist><name>Aquasky</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>8</position><number>8</number><title>Never Say?</title><recording><title>Mr. Kiss Kiss Bong Bong (Big Brother’s Dubbing You Full On / full length remix)</title><artist-credit><name-credit><artist><name>James Bong</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>9</position><number>9</number><recording><title>Dubdope</title><artist-credit><name-credit><artist><name>Hardfloor</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>10</position><number>10</number><recording><title>Shaolin Satellite</title><artist-credit><name-credit><artist><name>Thievery Corporation</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>11</position><number>11</number><recording><title>High Noon</title><artist-credit><name-credit><artist><name>Kruder &amp; Dorfmeister</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>12</position><number>12</number><recording><title>Keep On Believing</title><artist-credit><name-credit><artist><name>Beanfield</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>13</position><number>13</number><title>Que dolor</title><recording><title>Que dolor (Rude Boy Fandango mix)</title><artist-credit><name-credit><artist><name>Sapien</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>14</position><number>14</number><recording><title>Bass and Several Cars</title><artist-credit><name-credit><artist><name>Shantel</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>15</position><number>15</number><recording><title>Look Up Dere</title><artist-credit><name-credit><artist><name>Karma</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>16</position><number>16</number><recording><title>Radio Burning Chrome</title><artist-credit><name-credit><artist><name>Showroom Recordings</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track><track><position>17</position><number>17</number><recording><title>Black Baby (DJ‐Kicks)</title><artist-credit><name-credit><artist><name>Kruder &amp; Dorfmeister</name></artist></name-credit></artist-credit><first-release-date>1996-08-19</first-release-date></recording></track></track-list></medium></medium-list></release></metadata>
-'''
+musicbrainz = "aa2eae9d-05be-411c-80c2-60f7a15da57f"
 
 discogs = '''
 {
@@ -833,8 +1017,17 @@ qobuz = '''
  "artist": {
   "name": "Kruder & Dorfmeister"
  },
+ "artists": [
+  {
+   "name": "Kruder & Dorfmeister",
+   "roles": [
+    "main-artist"
+   ]
+  }
+ ],
  "genres_list": [
-  "Chill-out"
+  "Électronique",
+  "Électronique→Downtempo"
  ],
  "image": {
   "large": "https://example.invalid/cover.jpg"
@@ -847,7 +1040,8 @@ qobuz = '''
     "track_number": 1,
     "performer": {
      "name": "Herbaliser"
-    }
+    },
+    "performers": "Herbalizer, Main Artist\r - J.Wherry / O.Teeba / J. Cuba, Composer\r - BCP - BMGUFA"
    },
    {
     "title": "Livin' Free (Soundtrack Mix)",
@@ -855,7 +1049,8 @@ qobuz = '''
     "track_number": 2,
     "performer": {
      "name": "Small World"
-    }
+    },
+    "performers": "Small World, Main Artist\r - Paul Hunter, Composer\r - FILTERBANK"
    },
    {
     "title": "Spellbound",
@@ -863,7 +1058,8 @@ qobuz = '''
     "track_number": 3,
     "performer": {
      "name": "Tango"
-    }
+    },
+    "performers": "Tango, Main Artist\r - J Giltrap, Composer\r - Copyright Control"
    },
    {
     "title": "Give My Soul",
@@ -871,7 +1067,8 @@ qobuz = '''
     "track_number": 4,
     "performer": {
      "name": "The Lab Rats"
-    }
+    },
+    "performers": "The Lab Rats, Main Artist\r - I.Allen / S. Smith, Composer\r - Chrysalis Music"
    },
    {
     "title": "Revolutionary Pilot",
@@ -879,7 +1076,8 @@ qobuz = '''
     "track_number": 5,
     "performer": {
      "name": "Statik Sound System"
-    }
+    },
+    "performers": "Statik Sound System, Main Artist\r - P.Webb / R. mills / A. Jenks / I. Bawley, Composer\r - Cup Of Tea"
    },
    {
     "title": "In Too Deep",
@@ -887,7 +1085,8 @@ qobuz = '''
     "track_number": 6,
     "performer": {
      "name": "JMJ"
-    }
+    },
+    "performers": "JMJ & Flytronix, Main Artist\r - J Hurren; D Demierre, Composer\r - Moving Shadow"
    },
    {
     "title": "Kauna",
@@ -895,7 +1094,8 @@ qobuz = '''
     "track_number": 7,
     "performer": {
      "name": "Aquasky"
-    }
+    },
+    "performers": "Aquasky, Main Artist\r - Bower; D Wallace; K James, Composer\r - Moving Shadow"
    },
    {
     "title": "Mr. Kiss Kiss Bong Bong (Big Brothers Dubbing You Full On - Dub Tractor Remix)",
@@ -903,7 +1103,8 @@ qobuz = '''
     "track_number": 8,
     "performer": {
      "name": "James Bong"
-    }
+    },
+    "performers": "James Bong, Main Artist\r - Knak / Remmer, Composer\r - Copyright Control"
    },
    {
     "title": "Dubdope",
@@ -911,7 +1112,8 @@ qobuz = '''
     "track_number": 9,
     "performer": {
      "name": "Hardfloor"
-    }
+    },
+    "performers": "Hardfloor, Main Artist\r - R. Zenker / O. Bondzio, Composer\r - Upright SongsMoonquake Music"
    },
    {
     "title": "Shaolin Satellite",
@@ -919,7 +1121,8 @@ qobuz = '''
     "track_number": 10,
     "performer": {
      "name": "Thievery Corporation"
-    }
+    },
+    "performers": "Thievery Corporation, Main Artist\r - E Hilton; R Garzia, Composer\r - ESL MUSIC"
    },
    {
     "title": "High Noon",
@@ -927,7 +1130,8 @@ qobuz = '''
     "track_number": 11,
     "performer": {
      "name": "Kruder & Dorfmeister"
-    }
+    },
+    "performers": "Kruder.Dorfmeister, Main Artist, Composer\r - G-Stone Music"
    },
    {
     "title": "Keep On Believing",
@@ -935,7 +1139,8 @@ qobuz = '''
     "track_number": 12,
     "performer": {
      "name": "Beanfield"
-    }
+    },
+    "performers": "Beanfield, Main Artist\r - M. Reinboth / J. Krause, Composer\r - KlangwartAlstermusik"
    },
    {
     "title": "Que Dolor",
@@ -943,7 +1148,8 @@ qobuz = '''
     "track_number": 13,
     "performer": {
      "name": "Sapien"
-    }
+    },
+    "performers": "Sapien, Main Artist\r - Bush von Shock / Wittingham, Composer\r - Article DonPulpo Publ"
    },
    {
     "title": "Bass And Several Cars",
@@ -951,7 +1157,8 @@ qobuz = '''
     "track_number": 14,
     "performer": {
      "name": "Shantel"
-    }
+    },
+    "performers": "Shantel, Main Artist\r - Andrea Palladio, Composer\r - Copyright Control"
    },
    {
     "title": "Look Up Dere",
@@ -959,7 +1166,8 @@ qobuz = '''
     "track_number": 15,
     "performer": {
      "name": "KARMA"
-    }
+    },
+    "performers": "Kama, Main Artist\r - M. Tom / L. Dorsch, Composer\r - Copyright Control"
    },
    {
     "title": "Radio Burning Chrome",
@@ -967,7 +1175,8 @@ qobuz = '''
     "track_number": 16,
     "performer": {
      "name": "Showroom Recordings"
-    }
+    },
+    "performers": "Showroom Recordings, Main Artist\r - P. Pulsinger / E. Tunakan, Composer\r - Copyright Control"
    },
    {
     "title": "Black Baby (DJ-Kicks)",
@@ -975,7 +1184,8 @@ qobuz = '''
     "track_number": 17,
     "performer": {
      "name": "Kruder & Dorfmeister"
-    }
+    },
+    "performers": "Kruder.Dorfmeister, Main Artist\r - Kruder, Dorfmeister, Composer\r - SMV Schacht Musikverlage GmbH & Co KG!K7 Publishing GmbH"
    }
   ]
  }
