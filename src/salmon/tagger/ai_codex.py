@@ -7,6 +7,7 @@ not the model's citations, supply the opened-page evidence used by ai_review's e
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -14,12 +15,12 @@ from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
-from urllib.parse import urlsplit
 
 import anyio
 import msgspec
 
 from salmon.config.validations import UploadAiReview
+from salmon.tagger.ai_sources import normalize_evidence_url
 
 # Keep authentication discovery, certificates and proxies, but not service keys or the album's environment.
 _ENV_KEYS = {
@@ -105,9 +106,7 @@ def _read_output(path: Path) -> bytes:
     return data
 
 
-def _opened_pages(events: bytes) -> list[str]:
-    """Only completed page opens/finds with actual URLs count; search snippets and citations never do."""
-    opened: set[str] = set()
+def _completed_web_items(events: bytes):
     for line in events.splitlines():
         if not line.strip():
             continue
@@ -117,21 +116,69 @@ def _opened_pages(events: bytes) -> list[str]:
         if event.get("type") == "turn.failed":
             raise RuntimeError("Codex metadata review failed; check `codex login status` and model availability")
         item = event.get("item")
-        if event.get("type") != "item.completed" or not isinstance(item, dict) or item.get("type") != "web_search":
+        if not isinstance(item, dict) or item.get("status", "completed") != "completed":
             continue
+        if (
+            event.get("type") == "item.completed"
+            and item.get("type") in ("web_search", "webSearch")
+            or (
+                event.get("type") == "response.output_item.done"
+                and item.get("type") == "web_search_call"
+                and item.get("status") == "completed"
+            )
+        ):
+            yield item
+
+
+def _result_references(results):
+    """Only explicit reference-to-URL pairs. Never guess a reference from result order or query text."""
+    for result in results if isinstance(results, list) else []:
+        if not isinstance(result, dict):
+            continue
+        ref = result.get("ref_id") or result.get("refId")
+        url = normalize_evidence_url(result.get("url"))
+        if url and isinstance(ref, str) and re.fullmatch(r"turn\d+(?:search|view)\d+", ref):
+            yield ref, url
+
+
+def _web_activity(events: bytes) -> tuple[list[str], str]:
+    """Only an open/find can establish a visit. Searches may supply the URL of a later reference."""
+    opened: set[str] = set()
+    references: dict[str, set[str]] = {}
+    searches = pages = unknown = unresolved = 0
+    for item in _completed_web_items(events):
         action = item.get("action")
-        if not isinstance(action, dict) or action.get("type") not in {"open_page", "find_in_page"}:
+        if not isinstance(action, dict):
+            unknown += 1
             continue
-        url = action.get("url")
-        if isinstance(url, str) and urlsplit(url).scheme in {"http", "https"} and urlsplit(url).netloc:
-            opened.add(url)
-    return sorted(opened)
+        kind = action.get("type")
+        if kind == "search":
+            searches += 1
+            for ref, url in _result_references(item.get("results")):
+                references.setdefault(ref, set()).add(url)
+        elif kind in ("open_page", "find_in_page", "openPage", "findInPage"):
+            pages += 1
+            target = action.get("url")
+            if url := normalize_evidence_url(target):
+                opened.add(url)
+            elif isinstance(target, str) and len(matches := references.get(target, set())) == 1:
+                opened.update(matches)
+            else:
+                unresolved += 1
+        else:
+            unknown += 1
+    activity = f"Codex web log: searches {searches}, page actions {pages}, distinct page URLs {len(opened)}."
+    if unresolved:
+        activity += f" Page actions without a usable URL: {unresolved}."
+    if unknown:
+        activity += f" Unclassified web actions: {unknown}."
+    return sorted(opened), activity
 
 
-def _result(work: Path) -> dict[str, Any]:
+def _result(work: Path, web_enabled: bool) -> dict[str, Any]:
     try:
         review = msgspec.json.decode(_read_output(work / "review.json"))
-        opened = _opened_pages(_read_output(work / "events.jsonl"))
+        opened, activity = _web_activity(_read_output(work / "events.jsonl"))
     except (OSError, msgspec.DecodeError, ValueError) as exc:
         raise RuntimeError("Codex metadata review returned missing or invalid JSON output") from exc
     if (
@@ -141,7 +188,8 @@ def _result(work: Path) -> dict[str, Any]:
         or not isinstance(review.get("citations"), list)
     ):
         raise RuntimeError("Codex metadata review returned an unexpected response shape")
-    review["_opened_page_urls"] = opened
+    review["_opened_page_urls"] = opened if web_enabled else []
+    review["_web_activity"] = activity if web_enabled else "Codex web search was disabled."
     return review
 
 
@@ -200,4 +248,4 @@ async def request_review(
                 f"Codex metadata review exited with code {returncode}; check `codex login status`, "
                 "codex_model and your usage allowance. Update Codex if it does not support --ignore-user-config."
             )
-        return _result(work)
+        return _result(work, config.use_web_search)

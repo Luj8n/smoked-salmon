@@ -4,6 +4,7 @@ import json
 import re
 from copy import deepcopy
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from salmon.sources import AppleMusicBase, QobuzBase
 from salmon.tagger.album_credits import CatalogRelease
@@ -51,6 +52,31 @@ def store_record(store: str, release: dict[str, Any]) -> dict[str, Any]:
         if identity and _full_listing(page) and catalog_identity(page) == identity:
             record["catalog_url"] = page
     return record
+
+
+def normalize_evidence_url(url: str | None) -> str | None:
+    if not isinstance(url, str):
+        return None
+
+    trimmed = url.strip()
+    if not trimmed:
+        return None
+
+    try:
+        parts = urlsplit(trimmed)
+    except ValueError:
+        return None
+    if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username is not None:
+        return None
+
+    path = parts.path or ""
+    if path != "/":
+        path = path.rstrip("/")
+    # A query can identify the release. Drop only marketing parameters and keep the original encoding.
+    query = "&".join(
+        part for part in parts.query.split("&") if not re.match(r"^utm(?:_[^=]*)?(?:=|$)", part, re.IGNORECASE)
+    )
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, query, ""))
 
 
 def catalog_identity(url: str | None) -> tuple[str, str] | None:

@@ -140,7 +140,11 @@ def test_build_ai_review_diff_formats_release_level_artist_changes() -> None:
 
     diff_lines = build_ai_review_diff(metadata, review)
 
-    assert "artists: Example Artist [main] -> Riddim Research Lab [main], Ant To Be [guest]" in diff_lines
+    assert diff_lines == [
+        "artists: - Example Artist [main]",
+        "artists: + Riddim Research Lab [main]",
+        "artists: + Ant To Be [guest]",
+    ]
 
 
 def test_ai_review_schema_requires_every_metadata_key() -> None:
@@ -520,17 +524,20 @@ def test_apply_ai_review_guardrails_preserves_existing_guest_artists() -> None:
 
     sanitized_review, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
 
-    assert sanitized_review["metadata"]["artists"] == [
-        {"name": "doin' fine", "role": "main"},
-        {"name": "ilysm", "role": "main"},
-        {"name": "MSPAINTBOI", "role": "guest"},
-        {"name": "STARRI", "role": "guest"},
-        {"name": "SOR UH", "role": "guest"},
-    ]
-    assert warnings == ["Preserved existing guest artists that the AI tried to remove: MSPAINTBOI, STARRI, SOR UH."]
+    assert apply_ai_metadata_result(metadata, sanitized_review)["artists"] == metadata["artists"]
+    assert any("MSPAINTBOI" in warning for warning in warnings)
 
 
-@pytest.mark.parametrize(("opened", "field"), [(True, "artists"), (False, "artists"), (True, "title")])
+@pytest.mark.parametrize(
+    ("opened", "field"),
+    [
+        (True, "artists"),
+        (False, "artists: Wrong Guest [remove]"),
+        (True, "title"),
+        (True, "artists: Wrong Guest [remove]"),
+        (True, "artists: Someone Else [remove]"),
+    ],
+)
 def test_guest_correction_requires_an_opened_artist_citation(opened, field):
     metadata = make_metadata()
     metadata["artists"].append(("Wrong Guest", "guest"))
@@ -542,7 +549,7 @@ def test_guest_correction_requires_an_opened_artist_citation(opened, field):
     sanitized, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
 
     names = {artist["name"] for artist in sanitized["metadata"]["artists"]}
-    allowed = opened and field == "artists"
+    allowed = opened and field == "artists: Wrong Guest [remove]"
     assert ("Wrong Guest" not in names) is allowed
     assert bool(warnings) is not allowed
 
@@ -568,6 +575,8 @@ def test_apply_ai_review_guardrails_allows_guest_to_main_promotion() -> None:
         ]
     )
 
+    review["citations"] = [{"url": "https://example.com/release", "supports": ["artists: Itay Galo [main]"]}]
+    review["_opened_page_urls"] = ["https://example.com/release"]
     sanitized_review, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
 
     assert sanitized_review["metadata"]["artists"] == [
@@ -1077,11 +1086,12 @@ def test_unavailable_label_page_does_not_claim_evidence_is_absent(monkeypatch):
     assert ai_review._review_summary(sanitized, [], warnings) == "No metadata changes remain after checks."
 
 
-def test_filtered_summary_only_names_changes_still_offered():
+def test_filtered_summary_separates_remaining_changes_from_original_rationale():
     review = make_review(label="Ladji Mouflet")
     review["summary"] = "Changed label and genre."
     summary = ai_review._review_summary(review, ["genres: - Wereldmuziek", "genres: + World"], ["Label blocked"])
-    assert summary == "Suggested changes after checks: genres."
+    assert summary.splitlines()[0] == "Suggested changes after checks: genres."
+    assert "before checks" in summary and review["summary"] in summary
 
 
 def test_unfiltered_summary_keeps_the_models_reasoning():

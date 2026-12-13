@@ -106,3 +106,105 @@ def test_review_shows_competing_store_spellings_even_when_model_keeps_artist(mon
         in capsys.readouterr().out
     )
     assert result["artists"] == result["tracks"]["1"]["1"]["artists"] == [("Quillmoth", "main")]
+
+
+def test_alias_rejection_keeps_original_position_and_verified_case_change():
+    metadata = ScrapedMetadata(
+        make_metadata(), [{"store": "Deezer", "artists": [("wowflower", "guest"), ("Minor Leagues", "main")]}]
+    )
+    metadata["artists"] = [
+        ("Lead", "main"),
+        ("Wowflower", "guest"),
+        ("Minor leagues", "guest"),
+        ("Kyle McEvoy", "guest"),
+    ]
+    metadata["tracks"]["1"]["1"]["artists"] = [("Wowflower", "main"), ("Minor leagues", "main")]
+    review = make_review(
+        artists=[
+            {"name": name, "role": role}
+            for name, role in [
+                ("Lead", "main"),
+                ("wowflower", "guest"),
+                ("The Minor Leagues", "guest"),
+                ("Kyle McEvoy", "guest"),
+            ]
+        ]
+    )
+    review["citations"] = [{"url": "https://example.com/release", "supports": ["artists: The Minor Leagues [guest]"]}]
+    review["_opened_page_urls"] = ["https://example.com/release"]
+    guarded, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
+    updated = apply_ai_metadata_result(metadata, guarded)
+    assert updated["artists"] == [
+        ("Lead", "main"),
+        ("wowflower", "guest"),
+        ("Minor leagues", "guest"),
+        ("Kyle McEvoy", "guest"),
+    ]
+    assert updated["tracks"]["1"]["1"]["artists"] == [("wowflower", "main"), ("Minor leagues", "main")]
+    assert any("possible alias" in message for message in warnings)
+    assert build_ai_review_diff(metadata, guarded) == [
+        "artists: Wowflower [guest] -> wowflower [guest] (spelling applies to matching track credits)"
+    ]
+
+
+@pytest.mark.parametrize(
+    "opened,claim,allowed",
+    [
+        (False, "artists: New [guest]", False),
+        (True, "artists", False),
+        (True, "artists: New [main]", False),
+        (True, "artists: New [guest]", True),
+    ],
+)
+def test_addition_requires_exact_role_and_cannot_promote_another_guest(opened, claim, allowed):
+    metadata = make_metadata()
+    metadata["artists"].append(("Guest", "guest"))
+    review = make_review(
+        artists=[
+            {"name": "Example Artist", "role": "main"},
+            {"name": "Guest", "role": "main"},
+            {"name": "New", "role": "guest"},
+        ]
+    )
+    url = "https://example.com/release"
+    review["citations"] = [{"url": url, "supports": [claim]}]
+    review["_opened_page_urls"] = [url] if opened else []
+    guarded, _ = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
+    assert apply_ai_metadata_result(metadata, guarded)["artists"] == metadata["artists"] + (
+        [("New", "guest")] if allowed else []
+    )
+
+
+def test_track_main_is_not_evidence_for_album_promotion():
+    metadata = ScrapedMetadata(
+        make_metadata(), [{"store": "Deezer", "artists": [("Guest", "main")], "album_mains": ["Example Artist"]}]
+    )
+    metadata["artists"].append(("Guest", "guest"))
+    review = make_review(artists=[{"name": "Example Artist", "role": "main"}, {"name": "Guest", "role": "main"}])
+    guarded, _ = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
+    assert apply_ai_metadata_result(metadata, guarded)["artists"] == metadata["artists"]
+    metadata.store_records[0]["album_mains"].append("Guest")
+    guarded, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
+    assert not warnings
+    assert build_ai_review_diff(metadata, guarded) == ["artists: Guest [guest] -> Guest [main]"]
+
+
+def test_diff_shows_only_changed_roles_and_preserves_order_only_edits():
+    metadata = make_metadata()
+    metadata["artists"] = [("Lead", "main"), ("Co", "main"), ("Co", "guest")]
+    review = make_review(artists=[{"name": "Lead", "role": "main"}, {"name": "Co", "role": "guest"}])
+    assert build_ai_review_diff(metadata, review) == ["artists: Co [main], Co [guest] -> Co [guest]"]
+    metadata["artists"] = [("Co", "guest"), ("Lead", "main")]
+    assert build_ai_review_diff(metadata, review) == ["artists: new order Lead, Co"]
+
+
+def test_new_main_and_guest_duplicate_is_blocked_even_with_both_claims():
+    metadata = make_metadata()
+    review = make_review(artists=[{"name": "Example Artist", "role": role} for role in ("main", "guest")])
+    url = "https://example.com/release"
+    review["citations"] = [
+        {"url": url, "supports": ["artists: Example Artist [main]", "artists: Example Artist [guest]"]}
+    ]
+    review["_opened_page_urls"] = [url]
+    guarded, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
+    assert warnings and build_ai_review_diff(metadata, guarded) == []

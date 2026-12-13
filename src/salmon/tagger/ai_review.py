@@ -5,7 +5,6 @@ import re
 import time
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlsplit, urlunsplit
 
 import aiohttp
 import anyio
@@ -18,10 +17,16 @@ from salmon.common.strings import optional_text
 from salmon.constants import ARTIST_IMPORTANCES, RELEASE_TYPES
 from salmon.errors import InvalidMetadataError
 from salmon.proxy import session_kwargs
-from salmon.tagger.ai_artists import artist_case_conflicts, artist_entries, case_changes, guard_artist_case
+from salmon.tagger.ai_artists import (
+    artist_case_conflicts,
+    artist_diff,
+    artist_entries,
+    case_changes,
+    guard_artist_changes,
+)
 from salmon.tagger.ai_genres import guard_genres
 from salmon.tagger.ai_release_type import RELEASE_TYPE_GUIDANCE, guard_release_type, resolve_release_type
-from salmon.tagger.ai_sources import ScrapedMetadata, catalog_guidance, catalog_identity
+from salmon.tagger.ai_sources import ScrapedMetadata, catalog_guidance, catalog_identity, normalize_evidence_url
 from salmon.tagger.combine import rename_track_artists
 from salmon.tagger.sources.base import standardize_genres
 
@@ -110,7 +115,8 @@ Research:
 - Use the store records salmon already parsed for this pick, even when the browser cannot load a store.
   When a change relies on those records, credit salmon's store lookup. Parsed fields can include inferences.
   A supplied store record is not a browser visit. Open each citation by its full public URL, including
-  search results. Cite the URL actually opened, with the same region and slug. Omit inaccessible pages.
+  search results. Use the literal https URL for open_page instead of a turn reference when possible.
+  Cite the URL actually opened, with the same region and slug. Omit inaccessible pages.
 - Match the edition before combining facts: original, reissue, remaster, territory and format can differ.
   Use artist/label pages, stores and exact Discogs/MusicBrainz records according to the field they establish.
 - Search snippets are leads, not evidence. Cite only pages actually opened, naming the fields each supports.
@@ -127,7 +133,11 @@ Fields:
   For a case change cite "artists: <exact credited name>" as a separate supports entry,
   or identify the supplied store credit in the summary.
   Do not split a band's name or invent guests from its members. Inspect credits when roles are unclear;
-  explain removals or role changes and cite artist evidence. Use individual compilation artists when known.
+  album_mains is the store's release byline. Track co-leads can be guests on the album. Preserve different
+  stage names and avoid matching unrelated artists by similar names or a leading "The".
+  For additions and role changes cite the exact release with a separate "artists: Name [role]" per credit,
+  e.g. "artists: Alex [guest]". For a proven erroneous credit cite "artists: Name [remove]" and explain why.
+  Omission alone is insufficient. Use individual compilation artists when known.
   Classical composers and conductors have separate roles; performers are main/guest. Credit the mixer/compiler
   as djcompiler on DJ mixes, not automatically main; list the individual track artists too.
 - title: preserve the actual title; remove packaging or catalog-code prefixes only when confirmed as extraneous.
@@ -443,31 +453,6 @@ def _describe_web_search_action(item: "ResponseFunctionWebSearch") -> str:
     return ""
 
 
-def _normalize_evidence_url(url: str | None) -> str | None:
-    if not isinstance(url, str):
-        return None
-
-    trimmed = url.strip()
-    if not trimmed:
-        return None
-
-    try:
-        parts = urlsplit(trimmed)
-    except ValueError:
-        return None
-    if parts.scheme not in {"http", "https"} or not parts.hostname:
-        return None
-
-    path = parts.path or ""
-    if path != "/":
-        path = path.rstrip("/")
-    # A query can identify the release. Drop only marketing parameters and keep the original encoding.
-    query = "&".join(
-        part for part in parts.query.split("&") if not re.match(r"^utm(?:_[^=]*)?(?:=|$)", part, re.IGNORECASE)
-    )
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, query, ""))
-
-
 def _choose_ai_anchor_url(metadata: dict[str, Any], source_url: str | None) -> str | None:
     normalized_source_url = optional_text(source_url)
     if normalized_source_url:
@@ -487,7 +472,7 @@ def _extract_opened_page_urls(response: "Response") -> set[str]:
             continue
         if item.action.type != "open_page" and item.action.type != "find_in_page":
             continue
-        if normalized := _normalize_evidence_url(item.action.url):
+        if normalized := normalize_evidence_url(item.action.url):
             urls.add(normalized)
     return urls
 
@@ -565,38 +550,9 @@ async def _url_explicitly_names_label(url: str, label: str) -> bool | None:
     return _page_explicitly_names_label(page_text, label)
 
 
-def _guard_ai_artist_change(
-    metadata: dict[str, Any], review: dict[str, Any], opened_artist_citations: list
-) -> str | None:
-    review_metadata = review.get("metadata")
-    if not isinstance(review_metadata, dict) or "artists" not in review_metadata:
-        return None
-
-    current_artists = artist_entries(metadata.get("artists"))
-    proposed_artists = artist_entries(review_metadata.get("artists"))
-    if not current_artists or not proposed_artists:
-        return None
-
-    if opened_artist_citations:
-        return None
-
-    proposed_names = {artist["name"].casefold() for artist in proposed_artists}
-    missing_guests = [
-        artist
-        for artist in current_artists
-        if artist["role"] == "guest" and artist["name"].casefold() not in proposed_names
-    ]
-    if not missing_guests:
-        return None
-
-    review_metadata["artists"] = [*proposed_artists, *missing_guests]
-    guest_names = ", ".join(artist["name"] for artist in missing_guests)
-    return f"Preserved existing guest artists that the AI tried to remove: {guest_names}."
-
-
 def _release_url_identity(url: str) -> str:
     """Deduplicate catalog URLs by release, without broadening what counts as an opened citation."""
-    normalized = _normalize_evidence_url(url) or url
+    normalized = normalize_evidence_url(url) or url
     if identity := catalog_identity(normalized):
         return ":".join(identity)
     return normalized
@@ -621,7 +577,7 @@ def _guard_ai_url_change(
     desired_urls = list(preserved_urls)
     dropped_additions: list[str] = []
     for url in proposed_urls:
-        normalized_url = _normalize_evidence_url(url)
+        normalized_url = normalize_evidence_url(url)
         if not normalized_url:
             continue
         identity = _release_url_identity(url)
@@ -664,7 +620,7 @@ async def _guard_ai_label_change(
     opened_label_urls = {
         normalized_url
         for citation in _iter_field_citations(review, "label")
-        if (normalized_url := _normalize_evidence_url(citation.get("url"))) in opened_page_urls
+        if (normalized_url := normalize_evidence_url(citation.get("url"))) in opened_page_urls
     }
     if not opened_label_urls:
         return (
@@ -704,26 +660,22 @@ async def _apply_ai_review_guardrails(
     opened_page_urls = {
         normalized_url
         for url in sanitized_review.get("_opened_page_urls", [])
-        if (normalized_url := _normalize_evidence_url(url))
+        if (normalized_url := normalize_evidence_url(url))
     }
 
     genre_citations = [
         citation
         for citation in _iter_field_citations(sanitized_review, "genres")
-        if _normalize_evidence_url(citation.get("url")) in opened_page_urls
+        if normalize_evidence_url(citation.get("url")) in opened_page_urls
     ]
     warnings.extend(w for w in guard_genres(metadata, sanitized_review, genre_citations) if w not in warnings)
 
     artist_citations = [
         citation
         for citation in _iter_field_citations(sanitized_review, "artists")
-        if _normalize_evidence_url(citation.get("url")) in opened_page_urls
+        if normalize_evidence_url(citation.get("url")) in opened_page_urls
     ]
-    warnings.extend(guard_artist_case(metadata, sanitized_review, artist_citations))
-    artist_warning = _guard_ai_artist_change(metadata, sanitized_review, artist_citations)
-    if artist_warning:
-        warnings.append(artist_warning)
-
+    warnings.extend(guard_artist_changes(metadata, sanitized_review, artist_citations))
     url_warning = _guard_ai_url_change(metadata, sanitized_review, source_url, opened_page_urls)
     if url_warning:
         warnings.append(url_warning)
@@ -1087,26 +1039,30 @@ def build_ai_review_diff(
             lines.extend(f"{field}: - {item}" for item in before if item not in after)
             lines.extend(f"{field}: + {item}" for item in after if item not in before)
             continue
+        if field == "artists":
+            lines.extend(artist_diff(before, after))
+            continue
         if field == "label":
             before, after = optional_text(before), optional_text(after)
         before_text = _format_diff_value(before)
         after_text = _format_diff_value(after)
         if before_text != after_text:
-            note = " (applies to matching track credits)" if field == "artists" and case_changes(before, after) else ""
-            lines.append(f"{field}: {before_text} -> {after_text}{note}")
+            lines.append(f"{field}: {before_text} -> {after_text}")
     return lines
 
 
 def _review_summary(review: dict[str, Any], diff_lines: list[str], warnings: list[str]) -> str:
-    if warnings or review.get("_metadata_filtered"):
-        fields = list(dict.fromkeys(line.split(":", 1)[0] for line in diff_lines))
-        return (
-            f"Suggested changes after checks: {', '.join(fields)}."
-            if fields
-            else "No metadata changes remain after checks."
-        )
     summary = review.get("summary")
-    return summary.strip() if isinstance(summary, str) else ""
+    rationale = summary.strip() if isinstance(summary, str) else ""
+    if not warnings and not review.get("_metadata_filtered"):
+        return rationale
+    fields = list(dict.fromkeys(line.split(":", 1)[0] for line in diff_lines))
+    if not fields:
+        return "No metadata changes remain after checks."
+    accepted = f"Suggested changes after checks: {', '.join(fields)}."
+    if rationale:
+        return f"{accepted}\nAI rationale before checks (may include rejected suggestions): {rationale}"
+    return accepted
 
 
 def format_ai_review_citations(review: dict[str, Any]) -> list[str]:
@@ -1115,23 +1071,25 @@ def format_ai_review_citations(review: dict[str, Any]) -> list[str]:
         return ["No citations were returned."]
 
     opened_page_urls = {
-        normalized_url
-        for url in review.get("_opened_page_urls", [])
-        if (normalized_url := _normalize_evidence_url(url))
+        normalized_url for url in review.get("_opened_page_urls", []) if (normalized_url := normalize_evidence_url(url))
     }
     lines: list[str] = []
+    unmatched = False
     for citation in citations:
         if not isinstance(citation, dict):
             continue
         title = citation.get("title", "Untitled source")
         url = citation.get("url", "")
-        if _normalize_evidence_url(url) in opened_page_urls:
+        if normalize_evidence_url(url) in opened_page_urls:
             supports = citation.get("supports")
             claims = ", ".join(s for s in supports if isinstance(s, str)) if isinstance(supports, list) else ""
             support_text = f" ({claims})" if claims else ""
             lines.append(f"- {title}{support_text} [opened]: {url}")
         else:
+            unmatched = True
             lines.append(f"- {title} [no recorded page visit]: {url}")
+    if unmatched and review.get("_web_activity"):
+        lines.insert(0, review["_web_activity"])
     return lines or ["No citations were returned."]
 
 

@@ -22,11 +22,20 @@ of the upload. If the selected link is a player or redirect and no full link is 
 searches the store by artist and title and checks the album ID before using a regional listing.
 A citation marked `[no recorded page visit]` has no matching visit in the provider's log. Opening another
 regional listing or a short link for the same album does not verify the cited URL.
+When a citation is unmatched, the Codex web log reports searches, page actions and distinct page URLs.
+A search result counts only if a later completed open or find action points to its URL or an unambiguous
+reference in the event log. A recorded action alone cannot establish what the page said.
 
 When artist bylines differ in capitalization, the reviewer sees which spelling came from each store
 and the file tags. It can check the artist’s own release credit and the supplied store links. A suggested
 case change needs that exact spelling in a selected store’s artist credits or in an artist citation
 from a page the reviewer opened. Applying it carries the spelling to matching track credits.
+
+The review lists each changed artist separately. Changes to album roles leave track roles intact.
+An addition or role change needs a matching main credit on a selected album byline or an opened citation
+naming that artist and role. Removing an artist needs an opened citation identifying the credit as erroneous.
+Salmon flags possible aliases for manual review and keeps the original credit. When checks reject some
+suggestions, the original explanation appears separately from the changes still on offer.
 
 Release types use RED's categories for both RED and OPS; the review explains its choice.
 Genre additions and removals each need a citation from an opened page naming the genre in question.

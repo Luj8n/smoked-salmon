@@ -238,3 +238,74 @@ def test_codex_dispatch_includes_followup_instruction_and_not_an_api_response_id
     assert "https://store.example/album" in request["prompt"]
     assert "previous-api-response" not in request["prompt"]
     assert response_id is None and result["metadata"] == make_review()["metadata"]
+
+
+def test_only_a_later_page_action_can_verify_an_unambiguous_result_reference(cli):
+    url = "https://music.apple.com/us/album/upstate-savior-complex/1731234989"
+    search = _event({"type": "search", "query": "private query"})
+    search["item"]["results"] = [
+        {"ref_id": "turn0search1", "url": url},
+        {"ref_id": "turn0search2", "url": url + "?i=123"},
+        {"ref_id": "turn0search3", "url": "https://ambiguous.example/a"},
+        {"ref_id": "turn0search3", "url": "https://ambiguous.example/b"},
+    ]
+    events = [
+        search,
+        _event({"type": "open_page", "url": "turn0search1"}),
+        _event({"type": "find_in_page", "url": "turn0search3"}),
+        _event({"type": "open_page", "url": "turn0search4"}),
+        _event({"type": "open_page", "url": "http://["}),
+    ]
+    (cli / "events.jsonl").write_text("\n".join(map(json.dumps, events)))
+    response = make_review()
+    response["citations"] = [{"url": url, "title": "Album"}, {"url": url + "?i=123", "title": "Track"}]
+    (cli / "response.json").write_text(json.dumps(response))
+    result = anyio.run(_request, _config())
+    assert result["_opened_page_urls"] == [url]
+    activity, album, track = ai_review.format_ai_review_citations(result)
+    assert "page actions 4" in activity and "without a usable URL: 3" in activity
+    assert "private query" not in activity
+    assert "[opened]" in album and "[no recorded page visit]" in track
+
+
+@pytest.mark.parametrize(
+    "events, expected",
+    [
+        ([], "searches 0, page actions 0"),
+        ([_event({"type": "search", "query": "https://example.com"})], "searches 1, page actions 0"),
+        ([_event({"type": "other"})], "Unclassified web actions: 1"),
+    ],
+)
+def test_unverified_citations_explain_what_codex_recorded(cli, events, expected):
+    (cli / "events.jsonl").write_text("\n".join(map(json.dumps, events)))
+    response = make_review()
+    response["citations"] = [{"url": "https://example.com", "title": "Unverified"}]
+    (cli / "response.json").write_text(json.dumps(response))
+    result = anyio.run(_request, _config())
+    activity, line = ai_review.format_ai_review_citations(result)
+    assert expected in activity
+    assert "[no recorded page visit]" in line
+
+
+def test_only_successfully_completed_web_actions_count():
+    def response(status):
+        return {
+            "type": "response.output_item.done",
+            "item": {
+                "type": "web_search_call",
+                "status": status,
+                "action": {"type": "open_page", "url": f"https://example.com/{status}"},
+            },
+        }
+
+    events = [
+        response("completed"),
+        response("failed"),
+        response("in_progress"),
+        {
+            "type": "item.completed",
+            "item": {"type": "webSearch", "action": {"type": "findInPage", "url": "https://other.example"}},
+        },
+    ]
+    urls, _ = ai_codex._web_activity("\n".join(map(json.dumps, events)).encode())
+    assert urls == ["https://example.com/completed", "https://other.example"]

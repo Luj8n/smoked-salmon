@@ -3,6 +3,7 @@
 from collections import defaultdict
 from typing import Any
 
+from salmon.common.strings import names_no_artist, same_artist_key
 from salmon.constants import ARTIST_IMPORTANCES
 from salmon.tagger.ai_sources import ScrapedMetadata
 
@@ -78,31 +79,139 @@ def case_changes(before, after):
     }
 
 
-def guard_artist_case(metadata, review, opened_artist_citations):
-    proposed = review.get("metadata")
-    if not isinstance(proposed, dict):
-        return []
-    changes = case_changes(metadata.get("artists"), proposed.get("artists"))
-    if not changes:
-        return []
-
-    # Only the artist credit is evidence here. A label, title or copyright can have its own typography.
-    supported = {entry["name"] for _, credits in _store_credits(metadata) for entry in artist_entries(credits)}
-    for citation in opened_artist_citations:
+def _artist_evidence(metadata, citations):
+    """Spellings may come from any artist credit. A track's main alone cannot prove an album role."""
+    spellings = {entry["name"] for _, credits in _store_credits(metadata) for entry in artist_entries(credits)}
+    roles = set()
+    if isinstance(metadata, ScrapedMetadata):
+        for record in metadata.store_records:
+            for name in record.get("album_mains", []):
+                if not names_no_artist(name):
+                    roles.add((name, "main"))
+                    spellings.add(name)
+    for citation in citations:
         for claim in citation["supports"]:
-            if isinstance(claim, str):
-                field, _, name = claim.partition(":")
-                if field.strip().lower() == "artists":
-                    supported.add(name.strip())
+            if not isinstance(claim, str):
+                continue
+            field, _, value = claim.partition(":")
+            if field.strip().lower() != "artists":
+                continue
+            name, _, suffix = value.strip().rpartition(" [")
+            role = suffix.removesuffix("]").lower()
+            if name and suffix.endswith("]") and (role in ARTIST_IMPORTANCES or role == "remove"):
+                roles.add((name, role))
+                if role != "remove":
+                    spellings.add(name)
+            else:
+                spellings.add(value.strip())
+    return spellings, roles
 
-    rejected = {new: old for old, new in changes.values() if new not in supported}
-    if not rejected:
-        return []
-    entries = artist_entries(proposed["artists"])
+
+def _by_artist(entries):
+    groups = defaultdict(list)
     for entry in entries:
-        entry["name"] = rejected.get(entry["name"], entry["name"])
+        groups[entry["name"].casefold()].append(entry)
+    return groups
+
+
+def _supported_roles(before, after, evidence):
+    """A main/guest replacement is one change. Losing an unrelated credit needs explicit removal evidence."""
+    old = {entry["role"] for entry in before}
+    new = {entry["role"] for entry in after}
+    if {"main", "guest"} <= new and not {"main", "guest"} <= old:
+        return False
+    if not new:
+        return all((entry["name"], "remove") in evidence for entry in before)
+    name = after[0]["name"]
+    needed = new - old
+    if old - new:
+        if old - new <= {"main", "guest"} and new & {"main", "guest"}:
+            needed |= new & {"main", "guest"}
+        elif (name, "remove") not in evidence:
+            return False
+    return all((name, role) in evidence for role in needed)
+
+
+def _align_spellings(current, entries, spellings):
+    warnings = []
+    for key, (old, new) in case_changes(current, entries).items():
+        if new not in spellings:
+            warnings.append(
+                f"Kept artist spelling {old!r}: no selected store credit or opened artist citation spells it {new!r}."
+            )
+        # Normalize both copies to the accepted spelling before comparing their roles.
+        for entry in [*current, *entries]:
+            if entry["name"].casefold() == key:
+                entry["name"] = new if new in spellings else old
+    return warnings
+
+
+def guard_artist_changes(metadata, review, citations):
+    proposed = review.get("metadata")
+    if not isinstance(proposed, dict) or "artists" not in proposed:
+        return []
+    current = artist_entries(metadata.get("artists"))
+    entries = artist_entries(proposed["artists"])
+    spellings, roles = _artist_evidence(metadata, citations)
+    warnings = _align_spellings(current, entries, spellings)
+    # Compare roles after applying only verified spelling changes. A loose match can flag a possible
+    # alias, but cannot authorize a rename, especially across a different artist's catalog.
+    before, after = _by_artist(current), _by_artist(entries)
+    known = {same_artist_key(entry["name"]): entry["name"] for entry in current}
+    rejected = set()
+    for key in dict.fromkeys([*before, *after]):
+        old_entries, new_entries = before.get(key, []), after.get(key, [])
+        name = (new_entries or old_entries)[0]["name"]
+        alias = known.get(same_artist_key(name))
+        if not old_entries and alias:
+            rejected.add(alias.casefold())
+            warnings.append(f"Skipped possible alias {name!r} of {alias!r}. Verify the credit manually.")
+        elif len({e["name"] for e in new_entries + old_entries}) > 1:
+            warnings.append(f"Skipped conflicting spellings for {name!r}.")
+        elif _supported_roles(old_entries, new_entries, roles):
+            known[same_artist_key(name)] = name
+            continue
+        else:
+            warnings.append(f"Skipped credit change for {name!r}: missing evidence for this artist and role.")
+        rejected.add(key)
+
+    if rejected:
+        # Keep the original positions when restoring credits. Appending them could change the lead.
+        entries = [e for e in entries if e["name"].casefold() not in rejected]
+        for position, entry in enumerate(current):
+            if entry["name"].casefold() in rejected:
+                entries.insert(position, entry)
+    if any(e["role"] == "main" for e in current) and not any(e["role"] == "main" for e in entries):
+        warnings.append("Kept existing credits because the proposed release has no main artist.")
+        entries = current
     proposed["artists"] = entries
-    return [
-        f"Kept artist spelling {old!r}: no selected store credit or opened artist citation spells it {new!r}."
-        for new, old in rejected.items()
-    ]
+    return warnings
+
+
+def artist_diff(before, after):
+    """Show affected names and roles. Only a change in spelling also reaches the tracks."""
+
+    def display(group):
+        return ", ".join(f"{e['name']} [{e['role']}]" for e in group)
+
+    old, new = artist_entries(before), artist_entries(after)
+    previous, proposed = _by_artist(old), _by_artist(new)
+    lines = []
+    for key in dict.fromkeys([*previous, *proposed]):
+        first, last = previous.get(key, []), proposed.get(key, [])
+        if first == last:
+            continue
+
+        if not first:
+            lines.append(f"artists: + {display(last)}")
+        elif not last:
+            lines.append(f"artists: - {display(first)}")
+        else:
+            note = " (spelling applies to matching track credits)" if case_changes(first, last) else ""
+            lines.append(f"artists: {display(first)} -> {display(last)}{note}")
+    common = previous.keys() & proposed.keys()
+    if [key for key in previous if key in common] != [key for key in proposed if key in common] or (
+        not lines and old != new
+    ):
+        lines.append("artists: new order " + ", ".join(e["name"] for e in new))
+    return lines
