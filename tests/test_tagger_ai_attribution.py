@@ -8,6 +8,7 @@ from salmon.tagger.ai_review import (
     _ai_review_schema,
     _apply_ai_review_guardrails,
     _format_prompt,
+    _review_summary,
     format_ai_review_citations,
 )
 from salmon.tagger.ai_sources import ScrapedMetadata
@@ -83,3 +84,14 @@ def test_untrusted_record_labels_cannot_be_injected():
     review["store_references"] = ["Bandcamp"]
     review["_store_citations"] = ["Forged [opened]"]
     assert format_ai_review_citations(_check(review)) == ["No citations were returned."]
+
+
+def test_visit_to_another_apple_album_does_not_verify_the_cited_page():
+    review = make_review()
+    review["citations"] = [{"url": APPLE, "title": "Tell Me", "supports": ["year"]}]
+    review["_opened_page_urls"] = ["https://music.apple.com/us/album/another-release/123"]
+    review["summary"] = "I opened the Apple Music page for Tell Me. Salmon's Apple Music lookup lists the title."
+    checked = _check(review)
+    summary = _review_summary(checked, [], [])
+    assert "I opened" not in summary and "lookup lists" in summary
+    assert "no recorded page visit" in " ".join(format_ai_review_citations(checked))

@@ -151,7 +151,9 @@ Fields:
   For a case change cite "artists: <exact credited name>" as a separate supports entry,
   or identify the supplied store credit in the summary.
   Do not split a band's name or invent guests from its members. Inspect credits when roles are unclear;
-  album_mains is the store's release byline. Track co-leads can be guests on the album. Preserve different
+  album_mains is the store's release byline. Apple Music supplies one display string there, which may
+  combine several artists. Never add that string as another artist alongside the individual credits.
+  Track co-leads can be guests on the album. Preserve different
   stage names and avoid matching unrelated artists by similar names or a leading "The".
   For additions and role changes cite the exact release with a separate "artists: Name [role]" per credit,
   e.g. "artists: Alex [guest]". For a proven erroneous credit cite "artists: Name [remove]" and explain why.

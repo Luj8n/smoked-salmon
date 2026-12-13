@@ -85,11 +85,16 @@ def _artist_evidence(metadata, citations):
     spellings = {entry["name"] for _, credits in _store_credits(metadata) for entry in artist_entries(credits)}
     roles = set()
     if isinstance(metadata, ScrapedMetadata):
+        current = _spellings(metadata.get("artists"))
         for record in metadata.store_records:
             for name in record.get("album_mains", []):
-                if not names_no_artist(name):
+                if names_no_artist(name):
+                    continue
+                spellings.add(name)
+                # Apple's artistName is one display string even for a collaboration. It can
+                # confirm a known artist's role, but cannot establish a new artist on its own.
+                if record["store"] != "Apple Music" or name.casefold() in current:
                     roles.add((name, "main"))
-                    spellings.add(name)
     for citation in citations:
         for claim in citation["supports"]:
             if not isinstance(claim, str):

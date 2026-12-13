@@ -43,7 +43,8 @@ def attribute_store_references(metadata, review, opened: set[str]) -> None:
         lines.append(f"- {record['store']}{title} [{status}]{link}")
     review["_store_citations"] = lines
     review["_store_matches"] = sorted(matched)
-    review["_unverified_stores"] = sorted(unverified_stores.difference(map(matching_source, opened)))
+    # A visit to another album on the same store cannot verify an unopened citation.
+    review["_unverified_stores"] = sorted(unverified_stores)
 
 
 def attributed_summary(review):

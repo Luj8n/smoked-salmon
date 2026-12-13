@@ -189,6 +189,18 @@ def test_track_main_is_not_evidence_for_album_promotion():
     assert build_ai_review_diff(metadata, guarded) == ["artists: Guest [guest] -> Guest [main]"]
 
 
+def test_apple_display_byline_cannot_add_a_joint_artist_over_individual_credits():
+    from salmon.tagger.sources.apple_music import Scraper
+
+    byline = Scraper().parse_album_mains({"album": {"artistName": "Alice & Bob"}})
+    metadata = ScrapedMetadata(make_metadata(), [{"store": "Apple Music", "album_mains": byline}])
+    metadata["artists"] = [("Alice", "main"), ("Bob", "main")]
+    review = make_review(artists=[{"name": "Alice & Bob", "role": "main"}])
+    guarded, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
+    assert warnings
+    assert apply_ai_metadata_result(metadata, guarded)["artists"] == metadata["artists"]
+
+
 def test_diff_shows_only_changed_roles_and_preserves_order_only_edits():
     metadata = make_metadata()
     metadata["artists"] = [("Lead", "main"), ("Co", "main"), ("Co", "guest")]
