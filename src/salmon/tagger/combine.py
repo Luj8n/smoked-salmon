@@ -17,6 +17,7 @@ from salmon.errors import TrackCombineError
 from salmon.tagger.album_credits import CatalogRelease
 from salmon.tagger.artist_roles import prefer_store_roles
 from salmon.tagger.pairing import pair_by_content
+from salmon.tagger.recording_credits import duplicate_on_track, store_matches
 from salmon.tagger.soundtracks import merged_store_genres
 from salmon.tagger.sources import METASOURCES, without_merge_only_keys
 from salmon.tagger.sources.base import (
@@ -68,6 +69,7 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
             url_sources.add(link_source)
 
     sources = sort_metadatas(metadatas)
+    recordings = store_matches(metadatas)
 
     source = get_source_from_link(source_url)
     ordered_preferences = ([source] if source in PREFERENCES else []) + [p for p in PREFERENCES if p != source]
@@ -178,7 +180,7 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
     # The titles first, from the performers as the sources credited them, before the decision corrects their names and
     # joins split ones: a featuring clause names them that way, and deciding changes only their roles.
     _decide_titles(base["tracks"], base_source, claims)
-    decisions, joined = _decide_credits(base["tracks"], claims, base_source, corrected=True)
+    decisions, joined = _decide_credits(base["tracks"], claims, base_source, corrected=True, recordings=recordings)
     # After the decision: a base track no store paired is decided from its own marks.
     without_merge_only_keys(base)
     _print_joined(joined)
@@ -723,7 +725,7 @@ def _drop_fragments(tracks, claims):
         track["artists"] = check_for_artist_fragments(track["artists"], track.get("artist_variations", ()), guesses)
 
 
-def _decide_credits(tracks, claims, base_source, corrected=False):
+def _decide_credits(tracks, claims, base_source, corrected=False, recordings=None):
     """Decide each track's credits from its claims (ADR 0007), in place. Returns the reasons and the names read as one
     artist beyond what `comparable` joins (_print_joined).
 
@@ -741,7 +743,7 @@ def _decide_credits(tracks, claims, base_source, corrected=False):
         for num, track in disc_tracks.items()
     }
     corrections = _artist_corrections() if corrected else {}
-    shown = _artist_classes(tracks, own)
+    shown = _artist_classes(tracks, own, recordings)
     spelled = {
         key: {name: corrections.get(_correction_key(as_)) or as_ for name, as_ in spelling.items()}
         for key, spelling in shown.items()
@@ -792,7 +794,7 @@ def _decide_credits(tracks, claims, base_source, corrected=False):
     return [decision for credits in decided.values() for decision in credits], joined
 
 
-def _artist_classes(tracks, own):
+def _artist_classes(tracks, own, recordings=None):
     """Which names on each track are one artist, and how that artist is spelled (#1131): each track's
     {name: spelling} for every name its credits and claims give.
 
@@ -818,6 +820,9 @@ def _artist_classes(tracks, own):
             for name in [*(name for name, _ in track["artists"]), *(claim.name for claim in own[disc_no, num])]:
                 spelled_as = spelling_of.get(_joined(joins, same_artist_key(name)), name)
                 spelling[name] = spellings.get(normalize_accents(spelled_as.lower()), spelled_as)
+            if match := duplicate_on_track(track, recordings):
+                other, preferred, _reason = match
+                spelling[other] = spelling[preferred]
     return spelled
 
 

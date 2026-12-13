@@ -6,6 +6,7 @@ from typing import Any
 from salmon.common.strings import names_no_artist, same_artist_key
 from salmon.constants import ARTIST_IMPORTANCES
 from salmon.tagger.ai_sources import ScrapedMetadata
+from salmon.tagger.recording_credits import duplicate_on_track, recording_matches
 
 
 def artist_entries(values: Any) -> list[dict[str, str]]:
@@ -146,6 +147,41 @@ def _align_spellings(current, entries, spellings):
     return warnings
 
 
+def _recorded_performers(records):
+    for record in records:
+        for row in record.get("track_credits", []):
+            credits = [
+                (name, role)
+                for basis in ("stated", "inferred")
+                for role, names in row.get(basis, {}).items()
+                for name in names
+            ]
+            yield record["store"], row.get("isrc"), credits
+
+
+def duplicate_removals(metadata, proposed):
+    """Only allow removing a duplicate when the retained artist covers every affected track."""
+    if not isinstance(metadata, ScrapedMetadata):
+        return set()
+    after = artist_entries(proposed)
+    remaining = {e["name"].casefold() for e in after}
+    mains = {e["name"].casefold() for e in after if e["role"] == "main"}
+    before = _by_artist(artist_entries(metadata.get("artists")))
+    removed = {key for key, entries in before.items() if {e["role"] for e in entries} <= {"main", "guest"}} - remaining
+    if not removed:
+        return set()
+    matches = recording_matches(_recorded_performers(metadata.store_records))
+    confirmed, blocked = set(), set()
+    for disc in metadata.get("tracks", {}).values():
+        for track in disc.values():
+            affected = {name.casefold() for name, _ in track["artists"]} & removed
+            if (match := duplicate_on_track(track, matches)) and match[1].casefold() in mains:
+                confirmed.add(match[0].casefold())
+                affected.discard(match[0].casefold())
+            blocked.update(affected)
+    return (confirmed & removed) - blocked
+
+
 def guard_artist_changes(metadata, review, citations):
     proposed = review.get("metadata")
     if not isinstance(proposed, dict) or "artists" not in proposed:
@@ -154,6 +190,8 @@ def guard_artist_changes(metadata, review, citations):
     entries = artist_entries(proposed["artists"])
     spellings, roles = _artist_evidence(metadata, citations)
     warnings = _align_spellings(current, entries, spellings)
+    duplicates = duplicate_removals(metadata, entries)
+    roles.update((e["name"], "remove") for e in current if e["name"].casefold() in duplicates)
     # Compare roles after applying only verified spelling changes. A loose match can flag a possible
     # alias, but cannot authorize a rename, especially across a different artist's catalog.
     before, after = _by_artist(current), _by_artist(entries)
@@ -163,7 +201,9 @@ def guard_artist_changes(metadata, review, citations):
         old_entries, new_entries = before.get(key, []), after.get(key, [])
         name = (new_entries or old_entries)[0]["name"]
         alias = known.get(same_artist_key(name))
-        if not old_entries and alias:
+        if not old_entries and names_no_artist(name):
+            warnings.append(f"Skipped compilation byline {name!r}. Keep individual track artists.")
+        elif not old_entries and alias:
             rejected.add(alias.casefold())
             warnings.append(f"Skipped possible alias {name!r} of {alias!r}. Verify the credit manually.")
         elif len({e["name"] for e in new_entries + old_entries}) > 1:

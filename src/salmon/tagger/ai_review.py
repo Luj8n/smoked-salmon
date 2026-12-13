@@ -22,6 +22,7 @@ from salmon.tagger.ai_artists import (
     artist_diff,
     artist_entries,
     case_changes,
+    duplicate_removals,
     guard_artist_changes,
 )
 from salmon.tagger.ai_citations import attribute_store_references, attributed_summary, format_ai_review_citations
@@ -1038,6 +1039,10 @@ def apply_ai_metadata_result(
         updated[field] = _resolve_review_metadata_value(field, updated.get(field), value, source_url)
 
     changes = case_changes(metadata.get("artists"), updated.get("artists"))
+    if removed := duplicate_removals(metadata, updated.get("artists")):
+        for disc in updated["tracks"].values():
+            for track in disc.values():
+                track["artists"] = [(name, role) for name, role in track["artists"] if name.casefold() not in removed]
     if changes:
         rename_track_artists(updated.get("tracks", {}), {key: new for key, (_, new) in changes.items()})
     return updated
@@ -1064,6 +1069,8 @@ def build_ai_review_diff(
             continue
         if field == "artists":
             lines.extend(artist_diff(before, after))
+            if duplicate_removals(metadata, after):
+                lines.append("artists: remove verified duplicate spellings from matching track credits")
             continue
         if field == "label":
             before, after = optional_text(before), optional_text(after)
