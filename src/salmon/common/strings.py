@@ -35,6 +35,11 @@ def numeric_id(value: object) -> int | None:
         return None
 
 
+def optional_text(value: object) -> str | None:
+    """Strip outer whitespace and treat a blank field as missing. Keep internal spacing and leading zeros."""
+    return None if value is None else str(value).strip() or None
+
+
 def strip_numbered_suffix(name: str) -> str:
     """Drop the trailing ` (N)` Discogs adds to tell artists of the same name apart."""
     return _RE_NUMBERED_SUFFIX.sub("", name)

@@ -122,3 +122,11 @@ def test_tidal_and_deezer_read_an_artists_name_by_the_same_rule(scraper) -> None
 )
 def test_tidal_and_deezer_read_other_labels_as_before(scraper, label, artists, processed) -> None:
     assert scraper().process_label({"label": label, "artists": artists}) == processed
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [("  Acrophase  Records\u00a0", "Acrophase  Records"), ("  Air Records ", "Self-Released"), (" \t", None)],
+)
+def test_label_padding_is_removed_before_label_classification(label, expected):
+    assert determine_label_type(label, AIR) == expected

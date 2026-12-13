@@ -1,8 +1,11 @@
 from types import SimpleNamespace
 
+import anyio
 import pytest
+from helpers.album_files import write_flac
 
-from salmon.tagger.pre_data import create_track_list, parse_artists
+from salmon.tagger.pre_data import construct_rls_data, create_track_list, parse_artists
+from salmon.tagger.tagfile import TagFile
 
 
 @pytest.mark.parametrize("numbers", [("1", "1"), (None, "1"), ("2", None), ("01", "1"), ("１", "1")])
@@ -101,3 +104,15 @@ def test_a_remix_credit_names_the_remixer(tag) -> None:
 
 def test_a_name_with_remix_in_it_stays_one_artist() -> None:
     assert parse_artists("The Remix Project") == [("The Remix Project", "main")]
+
+
+@pytest.mark.parametrize(("label", "expected"), [("  Acrophase Records ", "Acrophase Records"), (" \t", None)])
+def test_file_labels_are_trimmed_before_search_without_changing_the_file(tmp_path, label, expected):
+    path = write_flac(tmp_path / "01.flac", label=label, artist="okaywill", title="All My Love", tracknumber="1")
+    tags = {path.name: TagFile(str(path))}
+    audio = {path.name: {"precision": 16, "duration": 120}}
+
+    metadata = anyio.run(construct_rls_data, tags, audio, "WEB", None)
+
+    assert metadata["label"] == expected
+    assert TagFile(str(path)).label == label

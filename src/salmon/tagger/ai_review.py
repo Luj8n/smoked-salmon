@@ -14,6 +14,7 @@ import msgspec
 from bs4 import BeautifulSoup
 
 from salmon import cfg, interaction
+from salmon.common.strings import optional_text
 from salmon.constants import ARTIST_IMPORTANCES, RELEASE_TYPES
 from salmon.errors import InvalidMetadataError
 from salmon.proxy import session_kwargs
@@ -350,7 +351,7 @@ def _emit_ai_status_heartbeat(
     last_status: str | None,
     last_emit_at: float | None,
 ) -> tuple[str | None, float | None]:
-    normalized_status = _normalize_optional_text(status)
+    normalized_status = optional_text(status)
     if not normalized_status:
         return last_status, last_emit_at
 
@@ -446,13 +447,6 @@ def _describe_web_search_action(item: "ResponseFunctionWebSearch") -> str:
     return ""
 
 
-def _normalize_optional_text(value: Any) -> str | None:
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None
-
-
 def _normalize_evidence_url(url: str | None) -> str | None:
     if not isinstance(url, str):
         return None
@@ -479,12 +473,12 @@ def _normalize_evidence_url(url: str | None) -> str | None:
 
 
 def _choose_ai_anchor_url(metadata: dict[str, Any], source_url: str | None) -> str | None:
-    normalized_source_url = _normalize_optional_text(source_url)
+    normalized_source_url = optional_text(source_url)
     if normalized_source_url:
         return normalized_source_url
 
     for url in _normalize_list(metadata.get("urls")):
-        normalized_url = _normalize_optional_text(url)
+        normalized_url = optional_text(url)
         if normalized_url:
             return normalized_url
     return None
@@ -660,10 +654,8 @@ async def _guard_ai_label_change(
     if not isinstance(review_metadata, dict) or "label" not in review_metadata:
         return None
 
-    current_label = _normalize_optional_text(metadata.get("label"))
-    proposed_label = _normalize_optional_text(
-        _resolve_review_metadata_value("label", metadata.get("label"), review_metadata.get("label"), source_url)
-    )
+    current_label = optional_text(metadata.get("label"))
+    proposed_label = _resolve_review_metadata_value("label", current_label, review_metadata.get("label"), source_url)
     if current_label == proposed_label:
         return None
 
@@ -1026,6 +1018,8 @@ def _iter_review_metadata(review: dict[str, Any]):
 
 
 def _normalize_review_metadata_value(field: str, value: Any) -> Any:
+    if field == "label":
+        return optional_text(value)
     if field == "artists":
         return artist_entries(value)
     if field in NORMALIZED_METADATA_FIELDS:
@@ -1097,6 +1091,8 @@ def build_ai_review_diff(
             lines.extend(f"{field}: - {item}" for item in before if item not in after)
             lines.extend(f"{field}: + {item}" for item in after if item not in before)
             continue
+        if field == "label":
+            before, after = optional_text(before), optional_text(after)
         before_text = _format_diff_value(before)
         after_text = _format_diff_value(after)
         if before_text != after_text:

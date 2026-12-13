@@ -341,3 +341,15 @@ def test_an_empty_answer_at_the_review_prompt_edits_nothing(monkeypatch) -> None
 
     assert result is metadata
     assert result == before
+
+
+def test_edition_editor_trims_label_whitespace_without_ai(monkeypatch):
+    metadata = {**make_metadata(), "upc": "0012345"}
+
+    async def edit(text, **_kwargs):
+        return text.replace("Old Label", "\t Acrophase Records\u00a0")
+
+    monkeypatch.setattr(review_module.interaction, "edit", edit)
+    anyio.run(review_module._edit_edition_info, metadata)
+    assert metadata["label"] == "Acrophase Records"
+    assert metadata["upc"] == "0012345"

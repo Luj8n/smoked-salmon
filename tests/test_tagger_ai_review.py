@@ -1090,13 +1090,15 @@ def test_unfiltered_summary_keeps_the_models_reasoning():
     assert ai_review._review_summary(review, [], []) == review["summary"]
 
 
-def test_label_whitespace_correction_is_visible_and_can_be_applied():
+@pytest.mark.parametrize("proposed", ["Acrophase Records", "  Acrophase Records\t"])
+def test_label_padding_is_not_an_ai_change(proposed):
     metadata = make_metadata()
     metadata["label"] = "Acrophase Records "
-    review = make_review(label="Acrophase Records")
+    review = make_review(label=proposed)
     checked, warnings = anyio.run(_apply_ai_review_guardrails, metadata, review, None)
     assert not warnings
-    assert build_ai_review_diff(metadata, checked) == ["label: 'Acrophase Records ' -> Acrophase Records"]
+    assert album_metadata_snapshot(metadata)["label"] == "Acrophase Records"
+    assert build_ai_review_diff(metadata, checked) == []
     assert apply_ai_metadata_result(metadata, checked)["label"] == "Acrophase Records"
 
 

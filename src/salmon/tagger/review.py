@@ -8,6 +8,7 @@ import asyncclick as click
 
 from salmon import cfg, interaction
 from salmon.common import normalize_accents
+from salmon.common.strings import optional_text
 from salmon.constants import RELEASE_TYPES
 from salmon.errors import InvalidMetadataError, PickOtherResults
 from salmon.tagger.metadata import _print_metadata
@@ -578,7 +579,7 @@ async def _edit_edition_info(metadata):
             upc_match = re.match(r"UPC *: *(.*)", upc_line)
             if not label_match or not catno_match or not edition_match or not upc_match:
                 raise ValueError("Invalid format")
-            metadata["label"] = label_match[1] or None
+            metadata["label"] = optional_text(label_match[1])
             metadata["catno"] = catno_match[1] or None
             metadata["edition_title"] = edition_match[1] or None
             metadata["upc"] = upc_match[1] or None

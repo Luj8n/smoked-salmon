@@ -11,6 +11,7 @@ from salmon.common import RE_USELESS_VERSION, fetch_genre, normalize_accents, sp
 from salmon.common.strings import (
     join_artists,
     names_no_artist,
+    optional_text,
     reaches_various_threshold,
     same_artist_key,
     split_type_marker,
@@ -101,7 +102,7 @@ class MetadataMixin(ABC):
             "group_year": self.parse_release_group_year(soup),
             "date": self.parse_release_date(soup),
             "edition_title": self.parse_edition_title(soup),
-            "label": self.parse_release_label(soup),
+            "label": optional_text(self.parse_release_label(soup)),
             "catno": self.parse_release_catno(soup),
             "rls_type": self.parse_release_type(soup),
             "tracks": tracks_result,
@@ -412,7 +413,8 @@ def determine_label_type(label, artists):
     Determine the type of label based on the label and artists.
     Return "Self-Released" if self-released, otherwise return the original label.
     """
-    if isinstance(label, str):
+    label = optional_text(label)
+    if label:
         # Check for "Not On Label" or "Self-Released" in the label
         if re.search(r"\b(?:not on label|no label|self[- ]?released)\b", label, re.IGNORECASE):
             return "Self-Released"

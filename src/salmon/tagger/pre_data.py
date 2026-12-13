@@ -10,7 +10,7 @@ from salmon import cfg, interaction
 from salmon.common import RE_USELESS_VERSION, re_split, split_genre
 from salmon.common.dsd import rate_text, release_dsd_encoding
 from salmon.common.numbers import file_order_key, number_text, read_number
-from salmon.common.strings import strip_numbered_suffixes
+from salmon.common.strings import optional_text, strip_numbered_suffixes
 from salmon.constants import FORMATS, TAG_ENCODINGS
 from salmon.tagger.tags import is_classical
 
@@ -62,7 +62,7 @@ async def construct_rls_data(
                 metadata["year"] = year_match[1]
         metadata["group_year"] = metadata["year"]
         metadata["upc"] = tag_track.upc
-        metadata["label"] = tag_track.label
+        metadata["label"] = optional_text(tag_track.label)
         metadata["catno"] = tag_track.catno
         metadata["genres"] = split_genres(tag_track.genre)
     metadata["tracks"] = create_track_list(tags, overwrite, audio_info)

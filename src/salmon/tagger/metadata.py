@@ -12,7 +12,7 @@ import msgspec
 from salmon import cfg, interaction
 from salmon.checks.source import is_store_url
 from salmon.common import handle_scrape_errors, make_searchstrs, re_strip
-from salmon.common.strings import artist_keys, comparable, names_no_artist, numeric_id, split_type_marker
+from salmon.common.strings import artist_keys, comparable, names_no_artist, numeric_id, optional_text, split_type_marker
 from salmon.search import SEARCHSOURCES, listing_order, run_metasearch, searched_sources, store_heading
 from salmon.search.base import IdentData
 from salmon.search.hints import search_hints
@@ -516,6 +516,8 @@ async def _get_manual_metadata(rls_data):
         try:
             metadata = await interaction.edit(metadata, extension=".json", editor=cfg.upload.default_editor) or metadata
             metadata_dict = msgspec.json.decode(metadata)
+            if "label" in metadata_dict:
+                metadata_dict["label"] = optional_text(metadata_dict["label"])
             if isinstance(metadata_dict["genres"], str):
                 metadata_dict["genres"] = [metadata_dict["genres"]]
             # Typed genres go through the same splitting and whitelist as scraped ones.
