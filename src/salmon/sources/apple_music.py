@@ -79,6 +79,9 @@ class AppleMusicBase(BaseScraper):
         cls._token = token_match.group(0)
         return cls._token
 
+    async def _catalog_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {await self._get_token()}", "Origin": APPLE_MUSIC_URL}
+
     async def fetch_data(
         self,
         url: str,
@@ -120,16 +123,12 @@ class AppleMusicBase(BaseScraper):
 
         # The token bootstrap is no answer of this scrape's: a failure there must not show an earlier status.
         self.last_answer = None
-        token = await self._get_token()
-        request_headers = {
-            "Authorization": f"Bearer {token}",
-            "Origin": APPLE_MUSIC_URL,
-        }
+        request_headers = await self._catalog_headers()
 
         try:
             data = await self.get_json(
                 f"{AMP_API_URL}/v1/catalog/{sf}/albums/{album_id}",
-                params={"include": "tracks", "l": lang},
+                params={"include": "tracks", "include[songs]": "artists", "l": lang},
                 headers=request_headers,
             )
 
@@ -144,7 +143,7 @@ class AppleMusicBase(BaseScraper):
                     break
                 page_data = await self.get_json(
                     f"{AMP_API_URL}/v1/catalog/{sf}/albums/{album_id}/tracks",
-                    params={"offset": offset, "l": lang},
+                    params={"offset": offset, "include[songs]": "artists", "l": lang},
                     headers=request_headers,
                 )
                 tracks_next = page_data.get("next")

@@ -2,7 +2,7 @@ import re
 from collections import defaultdict
 
 from salmon.common import RE_FEAT, parse_copyright
-from salmon.common.strings import split_type_marker
+from salmon.common.strings import comparable, split_type_marker
 from salmon.errors import ScrapeError
 from salmon.sources import AppleMusicBase
 from salmon.tagger.sources.base import MetadataMixin, add_track
@@ -171,10 +171,8 @@ class Scraper(AppleMusicBase, MetadataMixin):
                 raw_title = attrs.get("name", "").strip()
                 title = RE_FEAT.sub("", raw_title)
 
-                artists: list[tuple[str, str]] = []
-                artist_name = attrs.get("artistName", "")
-                if artist_name:
-                    artists.append((artist_name, "main"))
+                mains, _ = _track_mains(item, attrs.get("artistName") or "")
+                artists = [(name, "main") for name in mains]
 
                 # Extract featured artists embedded in track title
                 feat_match = RE_FEAT.search(raw_title)
@@ -200,6 +198,17 @@ class Scraper(AppleMusicBase, MetadataMixin):
 
         except (TypeError, KeyError, ValueError) as e:
             raise ScrapeError("Could not parse tracks from Apple Music API") from e
+
+
+def _track_mains(item, byline: str) -> tuple[list[str], str]:
+    """Use whole artist names only when the catalog accounts for the byline, including names containing commas."""
+    relationship = (item.get("relationships") or {}).get("artists") or {}
+    artists = relationship.get("data") or []
+    names = [((artist.get("attributes") or {}).get("name") or "").strip() for artist in artists]
+    complete = names and all(names) and not relationship.get("next")
+    if complete and (not byline or len(names) > 1 and comparable(byline) == comparable("".join(names))):
+        return names, "catalog artists account for the track byline"
+    return [byline] if byline else [], "keep the byline intact without complete artist relationships"
 
 
 def _parse_guest_artists(artist_string: str) -> list[str]:

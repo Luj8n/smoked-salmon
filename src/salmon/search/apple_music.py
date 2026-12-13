@@ -32,28 +32,7 @@ class Searcher(AppleMusicBase, SearchMixin):
                 say_part_failed(f"Apple Music: storefront {sf}", e)
                 return
 
-            results = []
-            for rls in resp.get("results", []):
-                artists = rls.get("artistName", "")
-                title = rls.get("collectionName", "")
-                track_count = rls.get("trackCount")
-                date = (rls.get("releaseDate") or "")[:10]
-                year_match = re.search(r"(\d{4})", date)
-                year = int(year_match[1]) if year_match else None
-                copyright_str = parse_copyright(rls["copyright"]) if "copyright" in rls else None
-                explicit = rls.get("collectionExplicitness") == "explicit"
-                clean = rls.get("collectionExplicitness") == "cleaned"
-                results.append(
-                    (
-                        sf,
-                        rls["collectionId"],
-                        (
-                            IdentData(artists, title, year, track_count, "WEB"),
-                            (explicit, clean, self.edition(year, copyright_str)),
-                        ),
-                    )
-                )
-            per_sf[sf] = results
+            per_sf[sf] = [self._result(sf, rls["collectionId"], rls) for rls in resp.get("results", [])]
 
         async with anyio.create_task_group() as tg:
             for sf in sf_langs:
@@ -61,6 +40,11 @@ class Searcher(AppleMusicBase, SearchMixin):
 
         if not per_sf:
             raise ScrapeError("Apple Music: every storefront failed.")
+
+        # iTunes can omit an album that Apple Music lists. Skip failed storefronts and avoid
+        # bootstrapping the catalog at all when the original search found releases.
+        if not any(per_sf.values()):
+            await self._catalog_fallback(per_sf, searchstr, limit)
 
         # Interleave by rank across storefronts, then expand each result to all
         # configured langs for that storefront
@@ -88,6 +72,45 @@ class Searcher(AppleMusicBase, SearchMixin):
                     )
 
         return "Apple Music", releases
+
+    def _result(self, sf, collection_id, fields):
+        """One iTunes collection or Apple Music album, in the same form for ranking and selection."""
+        title = fields.get("collectionName") or fields.get("name", "")
+        year_match = re.search(r"(\d{4})", (fields.get("releaseDate") or "")[:10])
+        year = int(year_match[1]) if year_match else None
+        label = fields.get("recordLabel") or parse_copyright(fields.get("copyright"))
+        rating = fields.get("collectionExplicitness") or fields.get("contentRating")
+        ident = IdentData(fields.get("artistName", ""), title, year, fields.get("trackCount"), "WEB")
+        return (
+            sf,
+            collection_id,
+            (ident, (rating == "explicit", rating in {"clean", "cleaned"}, self.edition(year, label))),
+        )
+
+    async def _catalog_fallback(self, per_sf: dict[str, list], term: str, limit: int) -> None:
+        """One catalog search per answering storefront, sharing the header bootstrap across languages."""
+        try:
+            headers = await self._catalog_headers()
+        except ScrapeError as exc:
+            say_part_failed("Apple Music: catalog search", exc)
+            return
+
+        async def search(sf: str) -> None:
+            try:
+                response = await self.get_json(
+                    f"{self.url}/v1/catalog/{sf}/search",
+                    params={"term": term, "types": "albums", "limit": min(limit, 25)},
+                    headers=headers,
+                )
+                albums = response["results"].get("albums", {}).get("data", [])
+                per_sf[sf] = [self._result(sf, int(item["id"]), item["attributes"]) for item in albums]
+            except (ScrapeError, KeyError, TypeError, ValueError, AttributeError) as exc:
+                reason = exc if isinstance(exc, ScrapeError) else "invalid album data"
+                say_part_failed(f"Apple Music: catalog {sf}", reason)
+
+        async with anyio.create_task_group() as group:
+            for sf in per_sf:
+                group.start_soon(search, sf)
 
 
 def _get_storefronts_and_langs() -> dict[str, list[str]]:

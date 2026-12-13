@@ -82,3 +82,13 @@ def test_with_overwrite_get_metadata_sends_only_the_album_and_track_count(monkey
 def test_get_metadata_passes_the_files_hints(monkeypatch) -> None:
     sent = _hints_sent(monkeypatch)
     assert sent == search_hints(TAGS) == SearchHints("The Artist", "The Album", 2, "2020")
+
+
+def test_metadata_search_displays_queries_without_python_list_syntax(monkeypatch, capsys):
+    for queries, expected in [
+        (["upstate savior complex"], "'upstate savior complex'"),
+        (["one album", "two album"], "'one album', 'two album'"),
+    ]:
+        monkeypatch.setattr(metadata_mod, "make_searchstrs", lambda *_args, queries=queries: queries)
+        _hints_sent(monkeypatch)
+        assert f"Searching for {expected} releases..." in capsys.readouterr().out

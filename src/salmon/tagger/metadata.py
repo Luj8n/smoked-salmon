@@ -69,7 +69,8 @@ async def get_metadata(
             metadata, source_url = scraped
             return await _finish_metadata(metadata, path), source_url
     searchstrs = make_searchstrs(rls_data["artists"], rls_data["title"])
-    click.secho(f"Searching for '{searchstrs}' releases...")
+    queries = ", ".join(f"'{query}'" for query in searchstrs)
+    click.secho(f"Searching for {queries} releases...")
     artists_list = [a for a, _ in rls_data["artists"]]
     album_title = rls_data["title"]
     if search is None:
