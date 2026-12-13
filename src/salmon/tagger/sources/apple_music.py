@@ -15,6 +15,9 @@ ALIAS_GENRE = {
 
 
 class Scraper(AppleMusicBase, MetadataMixin):
+    def parse_catalog_url(self, soup) -> str | None:
+        return (soup.get("album") or {}).get("url")
+
     def parse_release_title(self, soup):
         """Parse release title from amp-api album attributes."""
         try:

@@ -3,11 +3,19 @@
 Optional review for `salmon up`, `salmon tag` and their web jobs. Checks album metadata and release type against release pages.
 Does not inspect audio or edit individual track titles or filenames. Disabled by default.
 
+Salmon trims whitespace around record labels when it reads tags, parses stores and applies edits.
+It keeps internal spacing. A blank label counts as missing. This also runs with AI review disabled.
+
 The reviewer receives the original album tags and a separate album-level record from each selected store,
 including its track count and the credits and identifiers salmon parsed. It can use these records when
-a public page is inaccessible. With web search enabled, a Qobuz player link also has a public catalog
-link for the same album ID. A citation marked `[no recorded page visit]` has no matching page visit in
-the provider's log.
+a public page is inaccessible.
+
+With web search enabled, salmon gives the reviewer full album links supplied by Qobuz and Apple Music
+when the store and album ID match the selection. These links come from the existing lookup and stay out
+of the upload. If the selected link is a player or redirect and no full link is available, the reviewer
+searches the store by artist and title and checks the album ID before using a regional listing.
+A citation marked `[no recorded page visit]` has no matching visit in the provider's log. Opening another
+regional listing or a short link for the same album does not verify the cited URL.
 
 When artist bylines differ in capitalization, the reviewer sees which spelling came from each store
 and the file tags. It can check the artist’s own release credit and the supplied store links. A suggested

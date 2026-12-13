@@ -44,6 +44,14 @@ def scrape_error_with_context(scraper: Any, url: str, error: ScrapeError) -> Scr
     return ScrapeError(f"{store}: could not read the release at {bare}{seen}: {reason}", error.payload)
 
 
+class CatalogRelease(dict[str, Any]):
+    """A store's full catalog link beside the release, outside the keys used for tags and uploads."""
+
+    def __init__(self, release: dict[str, Any], catalog_url: str):
+        super().__init__(release)
+        self.catalog_url = catalog_url
+
+
 class MetadataMixin(ABC):
     # These methods/attributes are expected to be provided by BaseScraper when used as a mixin
     format_url: Callable
@@ -115,6 +123,8 @@ class MetadataMixin(ABC):
             "source": None,
             "url": url,
         }
+        if cfg.upload.ai_review.enabled and (catalog_url := self.parse_catalog_url(soup)):
+            return CatalogRelease(data, catalog_url)
         return data
 
     def _settle_release(self, data: dict[str, Any], url, rls_id) -> dict[str, Any]:
@@ -290,6 +300,10 @@ class MetadataMixin(ABC):
 
     def parse_release_group_year(self, soup) -> int | None:
         return self.parse_release_year(soup)
+
+    def parse_catalog_url(self, soup) -> str | None:
+        """A public album link supplied by the store, if different from its short lookup link."""
+        return None
 
     def parse_cover_url(self, soup) -> str | None:
         return None

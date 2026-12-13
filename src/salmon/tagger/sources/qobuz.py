@@ -207,6 +207,7 @@ def page_to_api_shape(soup: BeautifulSoup) -> dict[str, Any]:
     # The header joins every main artist into one name ("A & B"); each track's own credits tell them apart.
     artist_name = _text(artist_links[0]) if artist_links else _text(soup.select_one(".album-meta__title .artist-name"))
     return {
+        "url": (soup.select_one('link[rel="canonical"]') or {}).get("href"),
         "title": _text(soup.select_one(".album-meta__title .album-title")),
         "artist": {"name": artist_name},
         "artists": [{"name": _text(link), "roles": ["main-artist"]} for link in artist_links],
@@ -321,6 +322,9 @@ class Scraper(QobuzBase, MetadataMixin):
     # --------------------------------------------------------------------------
     # Required Metadata Methods (from base.MetadataMixin)
     # --------------------------------------------------------------------------
+
+    def parse_catalog_url(self, soup) -> str | None:
+        return soup.get("url")
 
     def parse_release_title(self, soup):
         """Parse the release title from the API response."""

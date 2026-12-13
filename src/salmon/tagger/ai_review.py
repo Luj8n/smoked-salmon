@@ -18,11 +18,10 @@ from salmon.common.strings import optional_text
 from salmon.constants import ARTIST_IMPORTANCES, RELEASE_TYPES
 from salmon.errors import InvalidMetadataError
 from salmon.proxy import session_kwargs
-from salmon.sources.qobuz import QobuzBase
 from salmon.tagger.ai_artists import artist_case_conflicts, artist_entries, case_changes, guard_artist_case
 from salmon.tagger.ai_genres import guard_genres
 from salmon.tagger.ai_release_type import RELEASE_TYPE_GUIDANCE, guard_release_type, resolve_release_type
-from salmon.tagger.ai_sources import ScrapedMetadata, qobuz_public_page
+from salmon.tagger.ai_sources import ScrapedMetadata, catalog_guidance, catalog_identity
 from salmon.tagger.combine import rename_track_artists
 from salmon.tagger.sources.base import standardize_genres
 
@@ -103,13 +102,15 @@ Do not edit tracks or filenames. You may inspect tracklists and credits to verif
 including compilations, classical performers, guests and remixers.
 
 Research:
-- When browsing is available, open selected_source_url first. If blocked, find another source for the same edition
-  and mention the limitation. For Qobuz, search the album title and artist on qobuz.com and open a regional
-  catalog listing with the same album ID. Inspect individual track credits for guest roles.
+- When browsing is available, start with the selected release using the supplied catalog guidance.
+  Prefer full catalog_url links over player links and /-/ redirects. If blocked, search by artist and title
+  on the store's domain. Check the album ID in the result URL before opening a regional listing.
+  If that fails, use another selected store for the same edition. Inspect track credits for guest roles.
   Missing page access or an omitted field is not evidence that metadata is wrong.
 - Use the store records salmon already parsed for this pick, even when the browser cannot load a store.
-  Attribute these to salmon's store lookup in the summary. Parsed fields can include scraper inferences.
-  A supplied store record is not a browser visit. For web citations, open the exact URL you intend to cite.
+  When a change relies on those records, credit salmon's store lookup. Parsed fields can include inferences.
+  A supplied store record is not a browser visit. Open each citation by its full public URL, including
+  search results. Cite the URL actually opened, with the same region and slug. Omit inaccessible pages.
 - Match the edition before combining facts: original, reissue, remaster, territory and format can differ.
   Use artist/label pages, stores and exact Discogs/MusicBrainz records according to the field they establish.
 - Search snippets are leads, not evidence. Cite only pages actually opened, naming the fields each supports.
@@ -151,7 +152,8 @@ Fields:
 - urls: keep existing URLs and the selected source; add only opened pages identifying this release.
   Do not add localized or slug variants of an existing release URL.
 
-Return JSON matching the schema, with a brief rationale for proposed changes and field-specific citations.
+Return JSON matching the schema. Keep the summary to proposed changes and unresolved conflicts.
+Mention access problems only if they leave a fact unresolved. Do not list failed links or routine cleanup.
 Retain unchanged fields;
 use null for unknown optional fields, not empty strings. Never clear known values merely for lack of evidence.
 Never rewrite files directly.
@@ -199,26 +201,20 @@ def _format_prompt(
         ),
     ]
     if source_url:
-        prompt.extend(
-            [
-                "",
-                "Selected source URL:",
-                source_url,
-                "Open that exact page first before doing any search."
-                if web_available
-                else "This URL is an identification hint; it has not been opened in this review.",
-            ]
-        )
-        if web_available and (public_page := qobuz_public_page(source_url)):
-            prompt.append(
-                f"If that page is inaccessible, try Qobuz's public catalog page for this album ID: {public_page}"
-            )
+        prompt.extend(["", "Selected source URL:", source_url])
+        if web_available:
+            prompt.extend(catalog_guidance(metadata, source_url))
+        else:
+            prompt.append("This URL is an identification hint; it has not been opened in this review.")
     if isinstance(metadata, ScrapedMetadata):
+        records = metadata.store_records
+        if not web_available:
+            records = [{k: v for k, v in record.items() if k != "catalog_url"} for record in records]
         prompt.extend(
             [
                 "",
                 "Store records parsed by salmon before combining sources or editing:",
-                json.dumps(metadata.store_records, indent=2, ensure_ascii=False),
+                json.dumps(records, indent=2, ensure_ascii=False),
             ]
         )
     prompt.extend(
@@ -599,10 +595,10 @@ def _guard_ai_artist_change(
 
 
 def _release_url_identity(url: str) -> str:
-    """Deduplicate Qobuz display URLs by release, without broadening what counts as an opened citation."""
+    """Deduplicate catalog URLs by release, without broadening what counts as an opened citation."""
     normalized = _normalize_evidence_url(url) or url
-    if match := QobuzBase.regex.match(normalized):
-        return f"qobuz:{match[1]}"
+    if identity := catalog_identity(normalized):
+        return ":".join(identity)
     return normalized
 
 
