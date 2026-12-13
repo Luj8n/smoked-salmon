@@ -91,3 +91,9 @@ def test_artist_relationships_must_account_for_the_display_byline():
     tracks = anyio.run(Scraper().parse_tracks, {"tracks": [complete, partial]})
     assert tracks["1"]["1"]["artists"] == [(band, "main"), ("Another Artist", "main"), ("Guest", "guest")]
     assert tracks["1"]["2"]["artists"] == [(f"{band} & Another Artist", "main"), ("Guest", "guest")]
+
+
+def test_japanese_store_genres_do_not_duplicate_the_english_genre_or_add_music():
+    album = {"genreNames": ["エレクトロニック", "ミュージック", "Electronic", "J-Pop"]}
+    assert Scraper().parse_genres({"album": album}) == ["Electronic", "J-Pop"]
+    assert Scraper().parse_genres({"album": {"genreNames": ["エレクトロニック"]}}) == ["Electronic"]

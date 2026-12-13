@@ -11,6 +11,8 @@ from salmon.tagger.sources.base import MetadataMixin, add_track
 ALIAS_GENRE = {
     "Hip-Hop/Rap": {"Hip Hop", "Rap"},
     "R&B/Soul": {"Rhythm & Blues", "Soul"},
+    "エレクトロニック": {"Electronic"},
+    "ミュージック": set(),
     "Music": {},  # Aliasing Music to an empty set because we don't want a genre 'music'
 }
 
