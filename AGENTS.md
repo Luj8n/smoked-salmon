@@ -1,8 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents (and humans) working on smoked-salmon. Contribution workflow,
-branch names and commit style are in [CONTRIBUTING.md](CONTRIBUTING.md); this file covers what an
-agent needs to work safely in the code.
+Guidance for AI coding agents and humans working safely on smoked-salmon.
 
 smoked-salmon is a CLI that checks, tags and uploads music releases to Gazelle-based private
 trackers (RED, OPS, DIC). Users run it against their own tracker accounts, so **a bug that sends

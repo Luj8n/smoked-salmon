@@ -115,6 +115,5 @@ knowledge_base:
     enabled: true
     filePatterns:
       - "AGENTS.md"
-      - "CONTRIBUTING.md"
       - "docs/adr/*.md"
       - "docs/ci-and-releases.md"
