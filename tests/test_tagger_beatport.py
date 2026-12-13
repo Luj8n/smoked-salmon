@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from salmon import cfg
 from salmon.tagger.sources.beatport import Scraper
 
@@ -48,6 +50,19 @@ def test_beatport_track_without_a_mix_name_keeps_its_name() -> None:
     assert titles(make_soup(track(1, "Django", None))) == ["Django"]
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Hip-Hop", {"Hip-Hop"}),  # Atwood feat. Kyaru – SRT
+        ("Electronic", {"Electronic"}),
+        ("Electronica / Downtempo", {"Electronic", "Downtempo"}),
+        ("", set()),
+    ],
+)
+def test_beatport_only_adds_genres_from_the_track(name: str, expected: set[str]) -> None:
+    assert Scraper().parse_genres(make_soup({"genre": {"name": name}})) == expected
+
+
 def test_beatport_genres_drop_the_bracketed_sub_category() -> None:
     names = [
         "Techno (Peak Time / Driving)",
@@ -59,11 +74,11 @@ def test_beatport_genres_drop_the_bracketed_sub_category() -> None:
 
     genres = Scraper().parse_genres(soup)
 
-    assert genres == {"Electronic", "Techno", "Trance", "Melodic House"}
+    assert genres == {"Techno", "Trance", "Melodic House"}
     assert not any("(" in genre or ")" in genre for genre in genres)
 
 
 def test_beatport_genre_that_is_only_a_bracket_adds_nothing() -> None:
     soup = make_soup({"genre": {"name": "(Peak Time / Driving)"}}, {"genre": {"name": "Trance (Main Floor)"}})
 
-    assert Scraper().parse_genres(soup) == {"Electronic", "Trance"}
+    assert Scraper().parse_genres(soup) == {"Trance"}

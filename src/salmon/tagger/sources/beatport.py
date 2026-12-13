@@ -39,7 +39,7 @@ class Scraper(BeatportBase, MetadataMixin):
             raise ScrapeError("Could not parse cover URL") from e
 
     def parse_genres(self, soup):
-        genres = {"Electronic"}
+        genres: set[str] = set()
         try:
             for track in soup["tracks"]:
                 genre_name = _BRACKETED_SUBCATEGORY.sub("", track["genre"]["name"]).strip()
