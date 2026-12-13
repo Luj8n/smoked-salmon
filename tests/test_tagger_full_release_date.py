@@ -10,6 +10,7 @@ from mutagen.flac import FLAC
 from mutagen.mp3 import MP3
 
 from salmon import cfg
+from salmon.search.beatport import Searcher
 from salmon.tagger.metadata import _combine_scraped
 from salmon.tagger.retagger import collect_album_data
 
@@ -131,3 +132,23 @@ def test_tell_me_corroborated_web_source_date_outweighs_later_beatport_listing(m
     ]
     picked = _combine_scraped(["Qobuz", "Apple Music", "Beatport"], records, files, QOBUZ)
     assert collect_album_data(picked)["date"] == "2020-04-24"
+
+
+@pytest.mark.parametrize(
+    ("starred", "expected"),
+    [
+        (Searcher.format_url(3626912), "2020-04-24"),
+        (Searcher.format_url(3626913), "2020"),
+        ("https://www.deezer.com/track/3626912", "2020"),
+    ],
+)
+def test_starred_beatport_search_result_matches_by_release_id(monkeypatch, starred, expected):
+    _enable(monkeypatch)
+    files = dict(make_metadata(), year=2020, group_year=2020)
+    records = [
+        dict(deepcopy(files), date="2020-04-24", url=Searcher.format_url(3626912, "Tell Me")),
+        dict(deepcopy(files), date="2020-04-24", url="https://www.deezer.com/album/3626912"),
+        dict(deepcopy(files), date="2022-01-10", year=2022, group_year=2022, url=QOBUZ),
+    ]
+    picked = _combine_scraped(["Beatport", "Deezer", "Qobuz"], records, files, starred)
+    assert str(collect_album_data(picked)["date"]) == expected

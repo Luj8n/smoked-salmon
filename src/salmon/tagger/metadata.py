@@ -281,7 +281,7 @@ def files_store_url(path: str) -> str | None:
     sourced, other = tag_urls(path)
 
     def album(url: str) -> bool:
-        return is_store_url(url) and not _NOT_ALBUM_PAGE.search(url) and _metasource_of(url) is not None
+        return is_store_url(url) and _album_identity(url) is not None
 
     if len({_album_identity(url) for url in sourced + other if album(url)}) != 1:
         return None
@@ -291,6 +291,8 @@ def files_store_url(path: str) -> str | None:
 def _album_identity(url: str) -> tuple[str, ...] | None:
     """(source, release id) of a store album URL, or (source, host, slug) for Bandcamp, so its other forms
     (locale, host, slash) count once."""
+    if _NOT_ALBUM_PAGE.search(url):
+        return None
     source = _metasource_of(url)
     match = METASOURCES[source].Scraper.regex.search(url) if source else None
     if source is None or match is None:

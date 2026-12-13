@@ -3,6 +3,7 @@
 from datetime import date
 
 from salmon.tagger.ai_sources import ScrapedMetadata, normalize_evidence_url
+from salmon.tagger.metadata import _album_identity
 
 
 def _full_date(value: object) -> str | None:
@@ -20,9 +21,12 @@ def _confirmed_source_date(metadata: ScrapedMetadata, day: str) -> bool:
     source = normalize_evidence_url(metadata.source_url)
     if not source:
         return False
+    identity = _album_identity(source)
     agreeing = [record for record in metadata.store_records if record.get("date") == day]
     return len({r["store"] for r in agreeing}) >= 2 and any(
-        normalize_evidence_url(r.get("url")) == source for r in agreeing
+        url == source or (identity is not None and _album_identity(url) == identity)
+        for record in agreeing
+        if (url := normalize_evidence_url(record.get("url")))
     )
 
 
