@@ -12,7 +12,15 @@ import msgspec
 from salmon import cfg, interaction
 from salmon.checks.source import is_store_url
 from salmon.common import handle_scrape_errors, make_searchstrs, re_strip
-from salmon.common.strings import artist_keys, comparable, names_no_artist, numeric_id, optional_text, split_type_marker
+from salmon.common.strings import (
+    artist_keys,
+    comparable,
+    is_distrokid_placeholder,
+    names_no_artist,
+    numeric_id,
+    optional_text,
+    split_type_marker,
+)
 from salmon.search import SEARCHSOURCES, listing_order, run_metasearch, searched_sources, store_heading
 from salmon.search.base import IdentData
 from salmon.search.hints import search_hints
@@ -121,6 +129,8 @@ async def _finish_metadata(metadata: dict[str, Any], path: str) -> dict[str, Any
     await fill_upc_from_deezer(metadata, path)
     _dedupe_catno_against_upc(metadata)
     remove_various_artists(metadata)
+    if is_distrokid_placeholder(metadata.get("label")):
+        metadata["label"] = "Self-Released"
     return fix_hardcore_genre(metadata)
 
 

@@ -12,10 +12,12 @@ from salmon import cfg
 from salmon.common import normalize_accents
 from salmon.common.credits import Claim, resolve_credits
 from salmon.common.numbers import natural_key, number_or_text
-from salmon.common.strings import comparable, restore_accents, same_artist_key, unbracketed
+from salmon.common.strings import comparable, is_distrokid_placeholder, restore_accents, same_artist_key, unbracketed
 from salmon.errors import TrackCombineError
+from salmon.tagger.album_credits import CatalogRelease
 from salmon.tagger.artist_roles import prefer_store_roles
 from salmon.tagger.pairing import pair_by_content
+from salmon.tagger.soundtracks import merged_store_genres
 from salmon.tagger.sources import METASOURCES, without_merge_only_keys
 from salmon.tagger.sources.base import (
     artist_spellings,
@@ -70,6 +72,7 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
     source = get_source_from_link(source_url)
     ordered_preferences = ([source] if source in PREFERENCES else []) + [p for p in PREFERENCES if p != source]
 
+    film_score = any("Film Scores" in release["genres"] for _, release in metadatas)
     from_preferred_source = True
     # Who the base's credits come from: the files, or with none the first store (descgen, salmon web).
     base_source = "files" if base is not None else None
@@ -80,6 +83,7 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
             if base is None:
                 base = metadata
                 base_source = pref
+                base["genres"] = merged_store_genres(pref, metadata, film_score)
                 if base.get("url", False):
                     link_source = get_source_from_link(base["url"])
                     if link_source:
@@ -87,7 +91,7 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
                 from_preferred_source = False
                 continue
 
-            base["genres"] += metadata["genres"]
+            base["genres"] += merged_store_genres(pref, metadata, film_score)
 
             # The first selected metadata source should be able to replace stale
             # embedded/local title data. Otherwise WEB uploads can preserve a
@@ -181,8 +185,27 @@ def combine_metadatas(*metadatas, base=None, source_url=None):  # noqa: C901
     _print_disputes(decisions)
     base["genres"] = standardize_genres(_correct_genres(base["genres"]))
     rebuild_artists(base, (store for _, store in metadatas))
-    base["label"] = determine_label_type(base["label"], base["artists"])
+    base["label"] = _merged_label(base, sources, ordered_preferences)
     return base
+
+
+def _merged_label(base, sources, preferences):
+    """A distributor's placeholder in the file tags must not hide a named store imprint."""
+    label = base["label"]
+    if is_distrokid_placeholder(label) or (
+        label == "Self-Released"
+        and any(
+            isinstance(release, CatalogRelease) and is_distrokid_placeholder(release.reported_label)
+            for batch in sources.values()
+            for release in batch
+        )
+    ):
+        for source in preferences:
+            for release in sources[source]:
+                candidate = determine_label_type(release.get("label"), base["artists"])
+                if candidate and candidate != "Self-Released":
+                    return candidate
+    return determine_label_type(label, base["artists"])
 
 
 def _correction_key(name):

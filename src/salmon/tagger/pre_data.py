@@ -12,6 +12,7 @@ from salmon.common.dsd import rate_text, release_dsd_encoding
 from salmon.common.numbers import file_order_key, number_text, read_number
 from salmon.common.strings import optional_text, strip_numbered_suffixes
 from salmon.constants import FORMATS, TAG_ENCODINGS
+from salmon.tagger.soundtracks import soundtrack_genre
 from salmon.tagger.tags import is_classical
 
 _RE_FEAT_START = re.compile(r" [\(\[\{]?(?:f(?:ea)?t(?:uring)?\.?|with\.) ", flags=re.IGNORECASE)
@@ -255,9 +256,11 @@ def _extract_feat(artist):
 
 
 def construct_track_artists(track):
-    """Build track artists, adding the conductor and composer tags as credits on classical tracks only."""
+    """Keep a soundtrack composer as a performer too when the track credits both roles."""
     artists = parse_artists(track.artist)
     if not is_classical(track):
+        if soundtrack_genre(getattr(track, "genre", None) or []):
+            artists.extend((name, "composer") for name in _parse_role_names(getattr(track, "composer", None)))
         return list(dict.fromkeys(artists))
     conductors = _parse_role_names(getattr(track, "conductor", None))
     composers = _parse_role_names(getattr(track, "composer", None))

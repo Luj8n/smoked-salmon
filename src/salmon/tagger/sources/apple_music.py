@@ -5,6 +5,7 @@ from salmon.common import RE_FEAT, parse_copyright
 from salmon.common.strings import comparable, split_type_marker
 from salmon.errors import ScrapeError
 from salmon.sources import AppleMusicBase
+from salmon.tagger.soundtracks import soundtrack_genre
 from salmon.tagger.sources.base import MetadataMixin, add_track
 
 ALIAS_GENRE = {
@@ -51,16 +52,16 @@ class Scraper(AppleMusicBase, MetadataMixin):
         """Parse genres from amp-api album genreNames list."""
         try:
             genre_names = soup["album"].get("genreNames") or []
-            genres: set[str] = set()
+            genres: list[str] = []
             for genre in genre_names:
                 if not genre:
                     continue
                 aliased = ALIAS_GENRE.get(genre)
                 if aliased is not None:
-                    genres.update(aliased)
+                    genres.extend(sorted(aliased))
                 else:
-                    genres.add(genre)
-            return genres
+                    genres.append(genre)
+            return list(dict.fromkeys(genres))
         except (TypeError, KeyError) as e:
             raise ScrapeError("Could not parse genres from Apple Music API") from e
 
@@ -156,6 +157,7 @@ class Scraper(AppleMusicBase, MetadataMixin):
             if not track_list:
                 raise ScrapeError("No tracks found in Apple Music API response")
 
+            score = soundtrack_genre((soup.get("album") or {}).get("genreNames") or [])
             for item in track_list:
                 # Skip music-video or other non-song entries
                 if item.get("type") not in ("songs", None):
@@ -180,6 +182,11 @@ class Scraper(AppleMusicBase, MetadataMixin):
                     for guest in _parse_guest_artists(feat_match.group(1)):
                         if (guest, "guest") not in artists:
                             artists.append((guest, "guest"))
+
+                composer = (attrs.get("composerName") or "").strip()
+                # Apple's composerName may join several writers in one display string.
+                if score and composer and (composer in mains or not re.search(r"[,;&]| and ", composer, re.I)):
+                    artists.append((composer, "composer"))
 
                 new_track = self.generate_track(
                     trackno=track_num,

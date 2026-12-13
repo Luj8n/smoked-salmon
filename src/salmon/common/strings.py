@@ -6,7 +6,7 @@ from typing import NamedTuple
 from unidecode import unidecode
 
 from salmon import cfg
-from salmon.common.constants import RE_FEAT
+from salmon.common.constants import DISTROKID_PLACEHOLDER, RE_FEAT
 from salmon.common.regexes import re_split, re_strip
 from salmon.constants import BLACKLISTED_CHARS, BLACKLISTED_FULLWIDTH_REPLACEMENTS, GENRE_LIST
 from salmon.errors import GenreNotInWhitelist
@@ -38,6 +38,11 @@ def numeric_id(value: object) -> int | None:
 def optional_text(value: object) -> str | None:
     """Strip outer whitespace and treat a blank field as missing. Keep internal spacing and leading zeros."""
     return None if value is None else str(value).strip() or None
+
+
+def is_distrokid_placeholder(label: object) -> bool:
+    """DistroKid assigns a numbered Records DK name when no imprint was specified."""
+    return isinstance(label, str) and re.fullmatch(DISTROKID_PLACEHOLDER, label.strip(), re.IGNORECASE) is not None
 
 
 def strip_numbered_suffix(name: str) -> str:
@@ -369,6 +374,9 @@ _GENRE_SEPARATORS = re.compile(r"\s*[/;,\u2192]\s*(?:&\s*)?|\s+\\\s+")
 
 def split_genre(genre: str) -> list[str]:
     """Split one genre string into the separate genres it names."""
+    # Deezer's parent category covers both kinds of soundtrack without asserting either medium.
+    if re.fullmatch(r"\s*films\s*/\s*games\s*", genre, re.IGNORECASE):
+        return ["Soundtracks"]
     parts: list[str] = []
     start = 0
     depths = _bracket_depths(genre)

@@ -12,7 +12,8 @@ from salmon.common.credits import EXTRA_ROLES, Credit, Role
 from salmon.common.strings import comparable, guests_from_title, names_no_artist, split_type_marker
 from salmon.errors import ScrapeError
 from salmon.sources import QobuzBase
-from salmon.tagger.sources.base import MetadataMixin, add_track, ends_with_ep, is_classical_release, strip_ep_suffix
+from salmon.tagger.soundtracks import soundtrack_genre
+from salmon.tagger.sources.base import MetadataMixin, add_track, ends_with_ep, extra_roles, strip_ep_suffix
 
 # ------------------------------------------------------------------------------
 # Constants and Regular Expressions
@@ -41,6 +42,7 @@ RE_SOUNDTRACK = re.compile(r"original.*soundtrack", re.IGNORECASE)
 # Release type mappings
 RECORD_TYPES = {
     "album": "Album",
+    "soundtrack": "Soundtrack",
     "ep": "EP",
     "epmini": "EP",
     "single": "Single",
@@ -48,6 +50,7 @@ RECORD_TYPES = {
 
 # Genre splitting for combined genres
 SPLIT_GENRES = {
+    "Film": {"Soundtracks"},
     "Pop Rock": {"Pop", "Rock"},
     "Pop/Rock": {"Pop", "Rock"},
     "Pop/Rock→Pop": {"Pop", "Rock"},
@@ -382,7 +385,7 @@ class Scraper(QobuzBase, MetadataMixin):
         album_mains = _album_mains(soup)
         featured = _album_featured(soup, album_mains)
         album_names = {_key(name) for name in [*album_mains, *(name for name, _ in _album_artists(soup))]}
-        extra = EXTRA_ROLES["classical"] if _is_classical(soup) else frozenset()
+        extra = extra_roles(soup.get("genres_list") or [], soundtrack=_film_score(soup))
 
         track_items = safe_get(soup, ["tracks", "items"], [])
         if not isinstance(track_items, list):
@@ -460,6 +463,8 @@ class Scraper(QobuzBase, MetadataMixin):
         """
         # Try to get directly from Qobuz's mapping first
         qobuz_type = soup.get("release_type", "").lower()
+        if qobuz_type == "album" and _film_score(soup):
+            return "Soundtrack"
         if qobuz_type in RECORD_TYPES:
             return RECORD_TYPES[qobuz_type]
 
@@ -481,8 +486,7 @@ class Scraper(QobuzBase, MetadataMixin):
         if track_count < 5:
             return "EP"
 
-        # Default to Album
-        return "Album"
+        return "Soundtrack" if _film_score(soup) else "Album"
 
     def parse_genres(self, soup):
         """Parse the genres from the API response."""
@@ -563,13 +567,16 @@ def _album_artists(album: dict[str, Any]) -> list[tuple[str, list[str]]]:
     ]
 
 
-def _is_classical(album: dict[str, Any]) -> bool:
-    """Whether Qobuz files the release under a classical genre: its own genres_list, read whatever
-    no_genres_from_qobuz says, through salmon's genre table ("Classique→Opéra" is Classical and Opera)."""
-    return is_classical_release(album.get("genres_list") or [])
+def _film_score(album: dict[str, Any]) -> bool:
+    """Read Qobuz's own classification even when importing its genres is disabled."""
+    return (
+        (album.get("release_type") or "").lower() == "soundtrack"
+        or any(g and (g.strip().casefold() == "film" or soundtrack_genre(g)) for g in album.get("genres_list") or [])
+        or bool(RE_SOUNDTRACK.search(album.get("title") or ""))
+    )
 
 
-def _performers(line: str, known: set[str]) -> list[tuple[str, Role | None]]:
+def _performers(line: str, known: set[str], *, classical: bool) -> list[tuple[str, Role | None]]:
     """Each credit a performers line ("A, Role, Role - B, Role") gives in a role salmon maps, in order, and once with
     no role a name it gives in no such role ("B, Vocals"): Qobuz's word that they are on the track.
 
@@ -589,7 +596,11 @@ def _performers(line: str, known: set[str]) -> list[tuple[str, Role | None]]:
             1,
         )
         if name := ",".join(parts[:size]).strip(" ,"):
-            roles: list[Role | None] = [role for part in parts[size:] if (role := ROLE_WORDS.get(comparable(part)))]
+            # ComposerLyricist alone can mean a screenplay credit on a dialogue excerpt.
+            words = (comparable(part) for part in parts[size:])
+            roles: list[Role | None] = [
+                role for word in words if (classical or word != "composerlyricist") and (role := ROLE_WORDS.get(word))
+            ]
             credits.extend((name, role) for role in roles or [None])
     return credits
 
@@ -601,7 +612,7 @@ def _track_credits(
 
     Stated: the album's main artists the track names, as its performer or a MainArtist in its performers line, or
     every one of them when it names no one; the line's guests and remixers; the album's featured artists the line
-    names; and on a release whose genre has them (`extra`, a classical release's EXTRA_ROLES), the line's conductors
+    names; and on a release whose genre has them (`extra`, by EXTRA_ROLES), the line's conductors
     and the track's composer. Guessed: a MainArtist the album doesn't list as main, a guest read from "feat." in a
     performer's name or in the title, both guests by salmon's reading, the album's featured artists on a track whose
     line doesn't name them, and the album's main artists on a track that names only others (unless it states one of
@@ -631,7 +642,7 @@ def _track_credits(
         as_main(performer)
     line_composers: list[str] = []
     on_line: set[str] = set()  # the names the performers line gives, in any words, by _key
-    for name, role in _performers(track.get("performers") or "", known):
+    for name, role in _performers(track.get("performers") or "", known, classical=extra == EXTRA_ROLES["classical"]):
         on_line.add(_key(name))
         if role == "main":
             as_main(name)

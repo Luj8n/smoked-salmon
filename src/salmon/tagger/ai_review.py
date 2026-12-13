@@ -13,7 +13,7 @@ import msgspec
 from bs4 import BeautifulSoup
 
 from salmon import cfg, interaction
-from salmon.common.strings import optional_text
+from salmon.common.strings import is_distrokid_placeholder, optional_text
 from salmon.constants import ARTIST_IMPORTANCES, RELEASE_TYPES
 from salmon.errors import InvalidMetadataError
 from salmon.proxy import session_kwargs
@@ -24,7 +24,7 @@ from salmon.tagger.ai_artists import (
     case_changes,
     guard_artist_changes,
 )
-from salmon.tagger.ai_citations import attribute_store_references, format_ai_review_citations
+from salmon.tagger.ai_citations import attribute_store_references, attributed_summary, format_ai_review_citations
 from salmon.tagger.ai_genres import guard_genres
 from salmon.tagger.ai_release_type import RELEASE_TYPE_GUIDANCE, guard_release_type, resolve_release_type
 from salmon.tagger.ai_sources import (
@@ -123,11 +123,14 @@ Research:
   Attribute these facts explicitly in the summary, e.g. "Salmon's Bandcamp lookup lists ...".
   This applies even when browsing is disabled. Never copy a supplied link into citations just because
   it appears in the input. Reserve citations for pages you independently opened in this review.
+  Do not describe what a public page displays based on a supplied lookup or search snippet.
   Parsed fields can include inferences.
   Compare track_credits by ISRC or title and disc.track position. When sources disagree, name the track
   and store in the summary. "stated" means a store explicitly supplied the role. "inferred" includes
   roles assigned by salmon, including Tidal's main/guest distinction. A name can still be credited there.
   Track roles do not establish album roles. Lists with omitted_track_count are partial.
+  primary_genre is from the store lookup before genre filtering. A secondary Apple category alone
+  does not establish a musical style on a film score. Films/Games is a shared category for soundtracks.
   A supplied store record is not a browser visit. Open each citation by its full public URL, including
   search results. Use the literal https URL for open_page instead of a turn reference when possible.
   Cite the URL actually opened, with the same region and slug. Omit inaccessible pages.
@@ -163,6 +166,7 @@ Fields:
   original year with a reissue year just because the original date could not be verified.
 - label: use an explicitly credited label/imprint. Copyright owners, distributors, licensing text and artist-name
   matches alone do not establish a label or self-release. Self-Released also requires explicit evidence.
+  Numbered Records DK names are DistroKid placeholders. Never restore one as a label.
   Simplify a compound label only when evidence identifies the label; keep genuine co-labels.
 - catno and upc are distinct identifiers; preserve leading zeros. Never copy a UPC into catno as a fallback:
   salmon handles that separately according to the user's settings.
@@ -632,6 +636,9 @@ async def _guard_ai_label_change(
 
     review_metadata["label"] = metadata.get("label")
 
+    if is_distrokid_placeholder(proposed_label):
+        return "Ignored a numbered DistroKid placeholder proposed as a label."
+
     opened_label_urls = {
         normalized_url
         for citation in _iter_field_citations(review, "label")
@@ -1068,8 +1075,7 @@ def build_ai_review_diff(
 
 
 def _review_summary(review: dict[str, Any], diff_lines: list[str], warnings: list[str]) -> str:
-    summary = review.get("summary")
-    rationale = summary.strip() if isinstance(summary, str) else ""
+    rationale = attributed_summary(review)
     if not warnings and not review.get("_metadata_filtered"):
         return rationale
     fields = list(dict.fromkeys(line.split(":", 1)[0] for line in diff_lines))

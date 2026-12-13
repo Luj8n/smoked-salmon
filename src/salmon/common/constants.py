@@ -17,6 +17,8 @@ COPYRIGHT_SEARCHES = (
     r"d/b/a (.+)",
 )
 
+DISTROKID_PLACEHOLDER = r"\d+\s+records\s+dk2?"
+
 COPYRIGHT_SUBS = (
     r".*(℗|©|\([pc]\))+",
     r"^(19|20)\d{2}",
@@ -33,7 +35,7 @@ COPYRIGHT_SUBS = (
     r"^ *, *",
     r"^Copyright ",
     r"(- )?(an )?imprint of.+",
-    r"\d+ records dk2?",
+    DISTROKID_PLACEHOLDER,
 )
 
 

@@ -8,10 +8,19 @@ from salmon.common.strings import names_no_artist, same_artist_key
 class CatalogRelease(dict[str, Any]):
     """Store evidence that must stay outside the keys used for tags and uploads."""
 
-    def __init__(self, release: dict[str, Any], catalog_url: str | None, album_mains: tuple[str, ...] = ()):
+    def __init__(
+        self,
+        release: dict[str, Any],
+        catalog_url: str | None,
+        album_mains: tuple[str, ...] = (),
+        *,
+        primary_genre: str | None = None,
+    ):
         super().__init__(release)
         self.catalog_url = catalog_url
         self.album_mains = album_mains
+        self.primary_genre = primary_genre
+        self.reported_label = release.get("label")
 
 
 def album_credits(artists, tracks, bylines):

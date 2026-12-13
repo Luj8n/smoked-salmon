@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from salmon.common.redaction import redact_secrets
+from salmon.common.strings import is_distrokid_placeholder
 from salmon.sources import AppleMusicBase, QobuzBase
 from salmon.tagger.album_credits import CatalogRelease
 from salmon.tagger.sources import METASOURCES, without_tracking
@@ -83,8 +84,13 @@ def store_record(store: str, release: dict[str, Any]) -> dict[str, Any]:
         **{key: deepcopy(release[key]) for key in fields if release.get(key) is not None},
         "track_count": sum(len(disc) for disc in release["tracks"].values()),
     }
-    if isinstance(release, CatalogRelease) and release.album_mains:
-        record["album_mains"] = list(release.album_mains)
+    if isinstance(release, CatalogRelease):
+        if release.album_mains:
+            record["album_mains"] = list(release.album_mains)
+        if release.primary_genre:
+            record["primary_genre"] = release.primary_genre
+        if is_distrokid_placeholder(release.reported_label):
+            record["distributor_placeholder"] = release.reported_label
     if isinstance(release, CatalogRelease) and isinstance(release.catalog_url, str):
         page = without_tracking(release.catalog_url)
         identity = catalog_identity(record.get("url"))

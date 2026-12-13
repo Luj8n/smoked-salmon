@@ -1,8 +1,10 @@
 """Attribute selected store records separately from provider-recorded browser actions."""
 
+import re
 from typing import Any
 
 from salmon.tagger.ai_sources import ScrapedMetadata, diagnostic_url, normalize_evidence_url
+from salmon.tagger.sources import matching_source
 
 
 def _citations(review):
@@ -21,6 +23,7 @@ def attribute_store_references(metadata, review, opened: set[str]) -> None:
         for citation in _citations(review)
         if (url := normalize_evidence_url(citation.get("url"))) and url not in opened
     }
+    unverified_stores = {name for url in unopened if (name := matching_source(url))}
     matched: set[str] = set()
     lines = []
     for index, record in enumerate(records, 1):
@@ -31,6 +34,8 @@ def attribute_store_references(metadata, review, opened: set[str]) -> None:
         if index not in references and not overlap:
             continue
         matched.update(overlap)
+        if overlap and not (urls & opened):
+            unverified_stores.add(record["store"])
         status = "Salmon lookup available, no recorded page visit" if overlap else "Salmon lookup"
         title = f" — {record['title']}" if record.get("title") else ""
         url = min(overlap) if overlap else normalize_evidence_url(record.get("url"))
@@ -38,6 +43,29 @@ def attribute_store_references(metadata, review, opened: set[str]) -> None:
         lines.append(f"- {record['store']}{title} [{status}]{link}")
     review["_store_citations"] = lines
     review["_store_matches"] = sorted(matched)
+    review["_unverified_stores"] = sorted(unverified_stores.difference(map(matching_source, opened)))
+
+
+def attributed_summary(review):
+    """Omit unsupported statements about store pages while preserving the rest of the model's rationale."""
+    summary = review.get("summary")
+    if not isinstance(summary, str):
+        return ""
+    stores = review.get("_unverified_stores", [])
+    if not stores:
+        return summary.strip()
+    sentences = re.split(r"(?<=[.!?])\s+", summary.strip())
+    kept = [
+        sentence
+        for sentence in sentences
+        if not (
+            re.search(r"\b(?:page|website|site|opened|visited|browsed)\b", sentence, re.I)
+            and any(store.casefold() in sentence.casefold() for store in stores)
+        )
+    ]
+    if len(kept) != len(sentences):
+        kept.append("Omitted a page claim without a recorded visit. See the citations below.")
+    return " ".join(kept)
 
 
 def format_ai_review_citations(review: dict[str, Any]) -> list[str]:

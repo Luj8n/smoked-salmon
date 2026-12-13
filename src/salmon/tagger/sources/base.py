@@ -8,7 +8,9 @@ from urllib.parse import urlsplit
 
 from salmon import cfg
 from salmon.common import RE_USELESS_VERSION, fetch_genre, normalize_accents, split_genre
+from salmon.common.credits import EXTRA_ROLES, Role
 from salmon.common.strings import (
+    is_distrokid_placeholder,
     join_artists,
     names_no_artist,
     optional_text,
@@ -20,6 +22,7 @@ from salmon.common.strings import (
 from salmon.errors import GenreNotInWhitelist, ScrapeError
 from salmon.sources.base import Answer
 from salmon.tagger.album_credits import CatalogRelease, album_credits
+from salmon.tagger.soundtracks import soundtrack_genre
 from salmon.tagger.tags import is_classical_genre
 
 
@@ -88,16 +91,13 @@ class MetadataMixin(ABC):
             soup = await self.fetch_page(url)
 
         tracks_result = await self.parse_tracks(soup)
+        genres = self.parse_genres(soup)
 
         data = {
             "title": self.parse_release_title(soup),
             "cover": self.parse_cover_url(soup),
             "genres": standardize_genres(
-                [
-                    g
-                    for g in self.parse_genres(soup)
-                    if g.lower() not in [c.lower() for c in cfg.upload.search.blacklisted_genres]
-                ]
+                [g for g in genres if g.lower() not in [c.lower() for c in cfg.upload.search.blacklisted_genres]]
             ),
             "year": self.parse_release_year(soup),
             "group_year": self.parse_release_group_year(soup),
@@ -118,7 +118,10 @@ class MetadataMixin(ABC):
         }
         page = self.parse_catalog_url(soup) if cfg.upload.ai_review.enabled else None
         byline = tuple(self.parse_album_mains(soup))
-        return CatalogRelease(data, page, byline) if page or byline else data
+        primary = genres[0] if self.store == "Apple Music" and isinstance(genres, list) and genres else None
+        if page or byline or primary or is_distrokid_placeholder(data["label"]):
+            return CatalogRelease(data, page, byline, primary_genre=primary)
+        return data
 
     def _settle_release(self, data: dict[str, Any], url, rls_id) -> dict[str, Any]:
         """The parsed release with its URLs, artists, tracks, type and label settled."""
@@ -262,6 +265,10 @@ class MetadataMixin(ABC):
         # If rls_type was actually passed (but not album, we have other possibilities), let's try to return that
         if rls_type and rls_type != "album":
             return title, data.get("rls_type")
+
+        primary = data.primary_genre if isinstance(data, CatalogRelease) else None
+        if soundtrack_genre([primary, *(data.get("genres") or [])]):
+            return title, "Soundtrack"
 
         # Count album mains here. Rotating co-leads can easily exceed the threshold.
         if len(main_artists) >= 6:
@@ -431,7 +438,7 @@ def determine_label_type(label, artists):
         if re.search(r"\b(?:not on label|no label|self[- ]?released)\b", label, re.IGNORECASE):
             return "Self-Released"
 
-        if label_names_a_main_artist(label, artists):
+        if is_distrokid_placeholder(label) or label_names_a_main_artist(label, artists):
             return "Self-Released"
     return label
 
@@ -677,6 +684,15 @@ def is_classical_release(genres) -> bool:
     (EXTRA_ROLES), and clean_metadata's for its classical rule. Standardizing genres already standardized changes
     nothing."""
     return any(is_classical_genre(genre) for genre in standardize_genres([genre for genre in genres if genre]))
+
+
+def extra_roles(genres, *, soundtrack: bool = False) -> frozenset[Role]:
+    """Read composers on scores, keeping the classical rule for conductors."""
+    if is_classical_release(genres):
+        return EXTRA_ROLES["classical"]
+    if soundtrack or soundtrack_genre(genres):
+        return EXTRA_ROLES["soundtrack"]
+    return frozenset()
 
 
 def standardize_genres(genres):

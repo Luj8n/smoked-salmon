@@ -16,6 +16,16 @@ how many tracks it omitted from each partial list.
 If iTunes finds no albums for a query, salmon also searches the Apple Music catalog once per storefront
 that answered. This fallback works with AI review disabled.
 
+Salmon treats numbered DistroKid labels such as `3624970 Records DK` as placeholders.
+It uses a named imprint from a selected store when available and otherwise uses `Self-Released`.
+The reviewer cannot put the placeholder back.
+
+Salmon identifies film scores before AI review and keeps explicit per-track composers on soundtracks.
+A performer can also be the composer. An album-level credit alone never adds a composer to every track.
+Deezer’s `Films/Games` category maps to `Soundtracks`. When another store identifies a film score,
+secondary styles from an Apple Music soundtrack need support from the files or another source to
+enter the merged genres. The reviewer can still see Apple’s classification.
+
 Salmon checks the album byline separately from the track credits, even with AI review off.
 On a non-classical album, if the available store bylines agree on one artist and only that artist
 leads every track, rotating co-leads appear once as guests on the album. They keep their individual
