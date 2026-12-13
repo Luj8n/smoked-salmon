@@ -237,6 +237,33 @@ def test_deezer_unreadable_track_excludes_album(monkeypatch, stores, tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"status": "error", "message": "failed", "albums": {"items": []}},
+        {"error": "failed"},
+        {},
+        {"albums": {"items": {}}},
+        {"albums": {"items": [{}]}},
+    ],
+)
+def test_qobuz_failures_are_not_cached_as_empty_searches(monkeypatch, stores, tmp_path, bad):
+    answers = iter([bad, {"albums": {"items": []}}])
+
+    async def get_json(*args, **kwargs):
+        stores.append("Qobuz")
+        return next(answers)
+
+    monkeypatch.setattr(qobuz.Searcher, "get_json", get_json)
+    args = ["-t", "RED", "--store", "Qobuz"]
+    result = _run(monkeypatch, args, RED=Pages([[ROW]]))
+    assert result.exit_code == 1 and "Incomplete search" in result.output
+    assert not list(tmp_path.iterdir())
+    for _ in range(2):
+        assert _run(monkeypatch, args, RED=Pages([[ROW]])).exit_code == 0
+    assert stores == ["Qobuz", "Qobuz"]
+
+
 def test_failed_store_stops_and_successful_answers_are_cached(monkeypatch, stores):
     async def failure(*args, **kwargs):
         stores.append(("Qobuz", "error"))

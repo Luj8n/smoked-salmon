@@ -22,10 +22,12 @@ class Searcher(QobuzBase, SearchMixin):
                 headers=self.headers,
             )
 
+            # Only an explicit empty list is a cacheable miss for salmon requests.
+            if resp.get("status") == "error" or resp.get("error"):
+                raise ScrapeError("Qobuz reported a search error.")
             items = resp.get("albums", {}).get("items")
-
-            if not items:
-                return "Qobuz", {}
+            if not isinstance(items, list):
+                raise ScrapeError("Qobuz returned no album list.")
 
             for rls in items:
                 try:
@@ -69,7 +71,11 @@ class Searcher(QobuzBase, SearchMixin):
                 if len(releases) == limit:
                     break
 
+            if items and not releases:
+                raise ScrapeError("Qobuz returned no readable albums.")
             return "Qobuz", releases
+        except ScrapeError:
+            raise
         except Exception as e:
             raise ScrapeError(f"Failed to retrieve or parse Qobuz search results: {str(e)}") from e
 
